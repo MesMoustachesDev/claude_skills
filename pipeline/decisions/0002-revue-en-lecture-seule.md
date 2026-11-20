@@ -1,10 +1,11 @@
 # 0002 — La revue est en lecture seule
 
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-19
-(une critique non prouvée part « à vérifier »)
+(une critique non prouvée part « à vérifier ») et le 2026-11-20 (un seul contrôle de `review.json`)
 Où elle vit : `agents/feature-reviewer.md` (`disallowedTools`) · `hooks/pipeline-restrict-writes.sh`
 (Romain n'écrit que `review.md` et `review.json`) · `pipeline/feature/steps/6_review.md` · même
 règle pour Camille, Gaëlle, Denis, Victor (`/fix`) et les relecteurs de `/reviewPR` · `to_verify` :
+`scripts/gauntlet/review_lib.sh` (schéma commun, suggestions, `to_verify`, critiques ouvertes) ·
 `scripts/gauntlet/checks_review.sh` (`review_report`, `review_verdict`, `tests_review_*`) ·
 `scripts/fix_gauntlet.sh` · `scripts/review/review.py` (severity `to_verify`) ·
 `pipeline/suggestions.md` · `pipeline/review/findings_format.md` · `pipeline/feature/steps/3_tests.md`,
@@ -55,6 +56,21 @@ python le plus souvent : un relecteur qui écrit un test devient un auteur, ce q
 Conséquence : une critique écartée coûte un passage de l'agent qui la vérifie, au lieu d'un probe écrit par
 le relecteur ; elle ne coûte pas une boucle complète (tout écarté et aucune critique → verdict rejoué,
 sans relancer le cleaner ni le relecteur).
+
+## Amendement du 2026-11-20 : un seul contrôle de `review.json`
+
+Le contrôle de `to_verify`, celui des suggestions et le verdict de revue existaient en deux copies, dans
+`checks_review.sh` (`/feature`) et `fix_gauntlet.sh` (`/fix`), qui avaient déjà divergé. Décidé par Thibault
+le 2026-11-20 : une seule copie, `scripts/gauntlet/review_lib.sh`, sourcée par les deux gauntlets.
+
+- Schéma commun : `critical`, `suggestions` et `missing_tests` sont des listes. `/feature` ne demandait que
+  la présence des clés ; il prend la règle de `/fix`. Les 166 `review.json` de feature existants sur la
+  machine passaient déjà la règle stricte.
+- Restent propres à chaque gauntlet : les clés en plus (`/fix` : `root_cause_addressed`, `plan_respected` ;
+  `/feature` : `tour`), les owners de `to_verify`, et ce qui bloque le verdict (les `to_verify` de Hugo
+  ne bloquent pas ; ceux de Fanny et de Bastien, si).
+- Le verdict de `/fix` nomme maintenant l'agent dans son `[FAIL]` (« → Fanny », « → Bastien »), un par
+  owner, comme celui de `/feature`.
 
 ## Hors champ
 

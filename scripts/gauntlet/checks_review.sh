@@ -15,13 +15,13 @@
 #                 le relecteur n'a pas prouvée ; l'orchestrateur écrit outcome "proved|dismissed" après Ivan ou Hugo) }
 # dedup.json  : { verdicts:[{target:{name,file,line}, existing:{name,file,line,package}, verdict:"duplicate|extend|distinct", reason, accepted?}] }
 
+# _review_schema_ok, _suggestions_ok, _to_verify_ok, _to_verify_pending, _to_verify_open, _critical_open : communs avec /fix
+source "$(dirname "${BASH_SOURCE[0]}")/review_lib.sh"
+
 check_review_report() {
   local f="$FEATURE_DIR/review.json"
-  [ -f "$f" ] || { ko "review.json absent — le reviewer doit produire ${f#$PROJECT_ROOT/}"; return 1; }
-  jq -e 'has("critical") and has("suggestions") and has("missing_tests") and (.critical|type=="array")' "$f" >/dev/null 2>&1 \
-    || { ko "review.json invalide : clés attendues critical, suggestions, missing_tests"; return 1; }
-  local incomplete; incomplete="$(jq -r '[.suggestions | to_entries[] | select(([.value | .id,.summary,.problem,.why,.cause,.consequences,.fix,.pros,.cons] | map(type=="string" and length>0) | all | not) or ((.value.effort|IN("S","M","L"))|not)) | (.value.id // "#\(.key+1)")] | join(", ")' "$f")"
-  [ -z "$incomplete" ] || { ko "suggestions incomplètes ($incomplete) : id, summary, problem, why, cause, consequences, fix, pros, cons, effort (S|M|L) — voir ~/.claude/pipeline/suggestions.md"; return 1; }
+  _review_schema_ok "$f" || return 1
+  _suggestions_ok "$f" || return 1
   _to_verify_ok "$f" '"implementer","hardener"' || return 1
   # La visite guidée n'est exigée qu'à la passe qui rend critical vide (une passe avec critiques rend la main à Ivan).
   if jq -e '[.critical[] | select(.accepted != true)] | length == 0' "$f" >/dev/null 2>&1; then
@@ -31,35 +31,12 @@ check_review_report() {
   info "critiques : $(jq '.critical|length' "$f"), suggestions : $(jq '.suggestions|length' "$f"), scénarios non couverts : $(jq '.missing_tests|length' "$f"), à vérifier : $(jq '(.to_verify // [])|length' "$f"), dette : $(jq '(.debt // [])|length' "$f"), visite : $(jq '(.tour // [])|length' "$f") étapes"
 }
 
-# _to_verify_ok <fichier> <owners jq, ex. '"implementer","hardener"'> — `to_verify` (optionnel) : critiques que le
-# relecteur n'a pas prouvées en lisant le code ou en rejouant un test existant (ADR 0002). Chacune dit ce qu'il
-# faudrait lancer (`how`) et à qui elle va (`owner`) ; `outcome` est écrit par l'orchestrateur, jamais par le relecteur.
-_to_verify_ok() {
-  local bad
-  jq -e '(.to_verify // []) | type=="array"' "$1" >/dev/null 2>&1 || { ko "${1##*/} : to_verify doit être une liste"; return 1; }
-  bad="$(jq -r --argjson owners "[$2]" '[(.to_verify // []) | to_entries[] | select(
-      ([.value | .id, .claim, .how] | map(type=="string" and length>0) | all | not)
-      or ((.value.owner // "") as $o | $owners | index($o) | not)
-      or (.value.outcome != null and (.value.outcome | IN("proved","dismissed") | not))
-    ) | (.value.id // "#\(.key+1)")] | join(", ")' "$1" 2>/dev/null)"
-  [ -z "$bad" ] || { ko "${1##*/} : to_verify incomplet ($bad) : id, claim, how (la commande ou le test qui la prouverait), owner ∈ $2 ; outcome, s'il est là, ∈ proved|dismissed"; return 1; }
-}
-
-# _to_verify_open <fichier> <owner> — les entrées de to_verify de cet owner sans outcome, une ligne chacune
-_to_verify_open() {
-  jq -r --arg o "$2" '(.to_verify // [])[] | select(.owner == $o and .outcome == null) | "   ? \(.id) \(.file // "-"):\(.line // "?") \(.claim) — à lancer : \(.how)"' "$1"
-}
-
 check_review_verdict() {
   check_review_report || return 1
-  local f="$FEATURE_DIR/review.json" n v h rc=0
-  n="$(jq '[.critical[] | select(.accepted != true)] | length' "$f")"
-  v="$(jq '[(.to_verify // [])[] | select(.owner == "implementer" and .outcome == null)] | length' "$f")"
-  h="$(jq '[(.to_verify // [])[] | select(.owner == "hardener" and .outcome == null)] | length' "$f")"
-  if [ "$n" != 0 ]; then
-    jq -r '.critical[] | select(.accepted != true) | "   ✗ \(.file):\(.line // "?") [\(.rule // "-")] \(.summary)"' "$f"
-    ko "$n finding(s) critique(s) → retour à l'implementer"; rc=1
-  fi
+  local f="$FEATURE_DIR/review.json" v h rc=0
+  v="$(_to_verify_pending "$f" implementer)"
+  h="$(_to_verify_pending "$f" hardener)"
+  _critical_open "$f" || rc=1
   if [ "$v" != 0 ]; then
     _to_verify_open "$f" implementer
     ko "$v critique(s) à vérifier → Ivan : la prouver par un probe ou l'écarter (outcome dans review.json)"; rc=1
@@ -155,7 +132,7 @@ check_tests_review_verdict() {
   check_tests_review_report || return 1
   local f="$FEATURE_DIR/tests_review.json" v rc=0
   _verdict_ok "$f" "tests_review" "retour au test-writer" || rc=1
-  v="$(jq '[(.to_verify // [])[] | select(.outcome == null)] | length' "$f")"
+  v="$(_to_verify_pending "$f")"
   if [ "$v" != 0 ]; then
     _to_verify_open "$f" test-writer
     ko "$v point(s) à vérifier → Théo : le prouver (test rejoué, probe) ou l'écarter (outcome dans tests_review.json)"; rc=1

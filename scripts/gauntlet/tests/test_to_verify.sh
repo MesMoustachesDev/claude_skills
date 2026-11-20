@@ -53,6 +53,11 @@ expect_rc 1 "report rouge : outcome hors proved|dismissed"
 printf '{"critical":[],"suggestions":[],"missing_tests":[],%s}\n' "$TOUR" > "$FD/review.json"
 run_g "$R" review_verdict x
 expect_rc 0 "review.json sans to_verify (ancien format) : vert"
+# Schéma commun avec /fix (review_lib.sh) : suggestions et missing_tests sont des listes, plus seulement des clés.
+printf '{"critical":[],"suggestions":{},"missing_tests":[],%s}\n' "$TOUR" > "$FD/review.json"
+run_g "$R" review_report x
+expect_rc 1 "report rouge : suggestions n'est pas une liste"
+expect_out "suggestions[]" "le message dit la forme attendue"
 
 echo "/feature — tests_review.json → to_verify (Gaëlle → Théo)"
 tr() { printf '{"blocking":[],"notes":[],"coverage":{"a":"tested"},"to_verify":%s}\n' "$1" > "$FD/tests_review.json"; }
@@ -79,6 +84,11 @@ expect_rc 0 "report vert"
 run_f review_verdict crash
 expect_rc 1 "verdict rouge : to_verify sans outcome"
 expect_out "→ Bastien" "owner reproducer → Bastien"
+expect_out "pop puis push" "le verdict donne ce qu'il faut lancer"
+fixrev '[{"id":"V1","claim":"x","how":"y","owner":"implementer"},{"id":"V2","claim":"z","how":"w","owner":"reproducer","outcome":"dismissed"}]'
+run_f review_verdict crash
+expect_rc 1 "verdict rouge : to_verify de Fanny sans outcome"
+expect_out "1 critique(s) à vérifier → Fanny" "owner implementer → Fanny, celle de Bastien close ne compte pas"
 fixrev '[{"id":"V1","claim":"x","how":"y","owner":"implementer","outcome":"proved"}]'
 run_f review_verdict crash
 expect_rc 0 "verdict vert avec outcome"

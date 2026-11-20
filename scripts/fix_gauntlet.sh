@@ -21,6 +21,7 @@ set -o pipefail
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # ce checkout (~/.claude/scripts en usage normal)
 source "$SCRIPTS/gauntlet/lib.sh"   # info ok ko die section, stack_check_known
 source "$SCRIPTS/fix/lib.sh"
+source "$SCRIPTS/gauntlet/review_lib.sh"   # schéma commun de review.json, suggestions, to_verify, critiques ouvertes
 
 profile_checks() {
   case "$1" in
@@ -335,41 +336,26 @@ check_server_fetch_redirect() {
 
 check_review_report() {
   local f="$FIX_DIR/review.json"
-  [ -f "$f" ] || { ko "review.json absent — le reviewer doit produire ${f#$PROJECT_ROOT/}"; return 1; }
-  jq -e '(.critical|type=="array") and (.suggestions|type=="array") and (.missing_tests|type=="array") and (.root_cause_addressed|IN("yes","no","partial")) and (.plan_respected|IN("yes","no","partial"))' "$f" >/dev/null 2>&1 \
-    || { ko "review.json invalide : critical[], suggestions[], missing_tests[], root_cause_addressed (yes|no|partial), plan_respected (yes|no|partial)"; return 1; }
-  local incomplete; incomplete="$(jq -r '[.suggestions | to_entries[] | select(([.value | .id,.summary,.problem,.why,.cause,.consequences,.fix,.pros,.cons] | map(type=="string" and length>0) | all | not) or ((.value.effort|IN("S","M","L"))|not)) | (.value.id // "#\(.key+1)")] | join(", ")' "$f")"
-  [ -z "$incomplete" ] || { ko "suggestions incomplètes ($incomplete) : id, summary, problem, why, cause, consequences, fix, pros, cons, effort (S|M|L) — voir ~/.claude/pipeline/suggestions.md"; return 1; }
+  _review_schema_ok "$f" '(.root_cause_addressed|IN("yes","no","partial")) and (.plan_respected|IN("yes","no","partial"))' \
+    "root_cause_addressed (yes|no|partial), plan_respected (yes|no|partial)" || return 1
+  _suggestions_ok "$f" || return 1
+  # to_verify (ADR 0002) : owner implementer → Fanny, reproducer → Bastien
   _to_verify_ok "$f" '"implementer","reproducer"' || return 1
   info "critiques : $(jq '.critical|length' "$f"), suggestions : $(jq '.suggestions|length' "$f"), à vérifier : $(jq '(.to_verify // [])|length' "$f"), cause racine traitée : $(jq -r .root_cause_addressed "$f"), plan respecté : $(jq -r .plan_respected "$f")"
 }
 
-# to_verify (ADR 0002) : critique que Victor n'a pas prouvée en lisant ou en rejouant un test existant ;
-# owner implementer → Fanny, reproducer → Bastien ; outcome (proved|dismissed) écrit par l'orchestrateur.
-_to_verify_ok() {
-  local bad
-  jq -e '(.to_verify // []) | type=="array"' "$1" >/dev/null 2>&1 || { ko "review.json : to_verify doit être une liste"; return 1; }
-  bad="$(jq -r --argjson owners "[$2]" '[(.to_verify // []) | to_entries[] | select(
-      ([.value | .id, .claim, .how] | map(type=="string" and length>0) | all | not)
-      or ((.value.owner // "") as $o | $owners | index($o) | not)
-      or (.value.outcome != null and (.value.outcome | IN("proved","dismissed") | not))
-    ) | (.value.id // "#\(.key+1)")] | join(", ")' "$1" 2>/dev/null)"
-  [ -z "$bad" ] || { ko "review.json : to_verify incomplet ($bad) : id, claim, how (la commande ou le test qui la prouverait), owner ∈ $2 ; outcome, s'il est là, ∈ proved|dismissed"; return 1; }
-}
-
 check_review_verdict() {
   check_review_report || return 1
-  local f="$FIX_DIR/review.json" n v rc=0
-  n="$(jq '[.critical[] | select(.accepted != true)] | length' "$f")"
-  v="$(jq '[(.to_verify // [])[] | select(.outcome == null)] | length' "$f")"
-  if [ "$n" != 0 ]; then
-    jq -r '.critical[] | select(.accepted != true) | "   ✗ \(.file):\(.line // "?") [\(.rule // "-")] \(.summary)"' "$f"
-    ko "$n finding(s) critique(s) → retour à l'implementer"; rc=1
-  fi
-  if [ "$v" != 0 ]; then
-    jq -r '(.to_verify // [])[] | select(.outcome == null) | "   ? \(.id) \(.file // "-"):\(.line // "?") \(.claim) — à lancer : \(.how) → \(if .owner == "reproducer" then "Bastien" else "Fanny" end)"' "$f"
-    ko "$v critique(s) à vérifier : à prouver par un probe ou à écarter (outcome dans review.json)"; rc=1
-  fi
+  local f="$FIX_DIR/review.json" v owner who rc=0
+  _critical_open "$f" || rc=1
+  # Les deux owners bloquent le verdict (pas d'étape de durcissement dans /fix).
+  for owner in implementer reproducer; do
+    v="$(_to_verify_pending "$f" "$owner")"
+    [ "$v" = 0 ] && continue
+    [ "$owner" = reproducer ] && who=Bastien || who=Fanny
+    _to_verify_open "$f" "$owner"
+    ko "$v critique(s) à vérifier → $who : la prouver par un probe ou l'écarter (outcome dans review.json)"; rc=1
+  done
   return $rc
 }
 
