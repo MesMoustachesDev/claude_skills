@@ -55,7 +55,15 @@ data, les vues ni le state holder.
    pendant l'enregistrement »), chaque borne d'une comparaison (0 pour « ≤ 0 », la limite d'un « au plus N »),
    chaque cas d'un « non fini » (infini, NaN si la spec le cite). Un test qui ne prouve qu'un côté laisse
    l'autre faux sans que rien ne rougisse.
-5. Un item qui ne se teste pas à part (un contrat sans comportement comme un fichier de keys, une fixture
+5. **Les variantes que personne n'a écrites.** Pour chaque scénario S<n> et chaque erreur E<n>, pose ces
+   quatre questions à la spec : valeur vide ou absente ? autre plateforme (iOS / Android, un SDK qui se
+   comporte autrement) ? second appel ou répétition (double tap, retour sur l'écran, relance) ? ordre des
+   événements changé (réponse après fermeture, annulation pendant l'envoi) ? La spec y répond et la réponse
+   prend une autre branche : un test, qui prouve l'item. Elle n'y répond pas alors que la question se pose
+   pour cette feature : c'est un trou de la spec, pas un test à deviner ; tu le mets dans « Contrats
+   manquants ou incohérents » de ton rapport (item, question, en une ligne). Ces cas oubliés sont la
+   première cause des bugs corrigés ensuite par /fix (retro 2026-W47 : 19 sur 42).
+6. Un item qui ne se teste pas à part (un contrat sans comportement comme un fichier de keys, une fixture
    que les tests utilisent, un cas qu'un autre item prouve déjà) va dans `not_tested`, avec sa raison en
    une phrase. Gaëlle relira chaque raison.
 
@@ -97,6 +105,7 @@ Tu édites les fichiers avec Edit ou Write, ou avec `jq`, jamais avec `python3` 
 
 ```
 Liste : <n> tests (<n> acceptation, <n> unitaires, <n> widget) — items : <n> prouvés, <n> écartés
+Variantes : <n> testées, <n> sans objet, <n> trous de la spec (dans la ligne suivante)
 Contrats manquants ou incohérents : aucun | <liste>
 Gate test_plan : vert
 ```

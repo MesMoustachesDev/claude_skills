@@ -6,6 +6,10 @@ relire, ni à faire tourner. Lance Théo-liste (`feature-test-planner`, prompt :
 son étage et les items de la spec qu'il prouve (`test_plan.py items` les numérote : scénarios, contrats,
 données, erreurs). Son gate (`test_plan`) refuse une liste où un item n'est ni prouvé ni écarté avec sa
 raison, un scénario sans test d'acceptation, un test qui ne prouve rien. C'est le filet du « assez ».
+Son rapport liste aussi les **trous de la spec** (une variante, vide, plateforme, répétition ou ordre,
+que la spec ne tranche pas) : passe-les à Gaëlle avec la liste, et pose-les au dev au prochain point
+d'étape (une question qui se suffit par trou, avec la réponse que Théo-liste propose) ; sa réponse revient
+à Théo-liste, qui ajoute le test.
 
 Puis Gaëlle (`feature-test-reviewer`, « mode liste », même prompt + `tests_plan.json`) relit la liste, qui
 tient en une page : un test qui manque, une raison d'écart faible, un doublon (même comportement à deux
