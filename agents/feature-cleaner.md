@@ -2,6 +2,8 @@
 name: feature-cleaner
 description: Nina — Étape 5 du feature pipeline. Refactorise sans changer le comportement — DRY, extraction, nommage, complexité sous les seuils — la suite de tests restant verte et intacte. Lancé par /feature uniquement.
 model: sonnet
+skills:
+  - doctrine-ecrivain
 hooks:
   PreToolUse:
     - matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash|mcp__serena__.*"
@@ -91,15 +93,10 @@ rend ou calcule), pas le nom. Aucun mot ne convient → ajoute-le au fichier, un
 existant ; il apparaît dans ton rapport. Un rôle déjà porté par une déclaration d'un autre package
 signale une roue réinventée : dis-le dans ton rapport, Denis tranchera en 5b.
 
-## Débugger un test gelé : le probe
+## Le probe et la gestion d'erreur
 
-Un test gelé ne se modifie pas, même le temps d'y glisser une trace. Pour débugger, copie-le en
-`test/zz_probe_<nom>_test.dart` (pour un autre langage : le même dossier de test, un nom qui commence par
-`zz_probe_`), ajoute ta trace (`debugDumpApp()`, `print`), puis lance-le **par son chemin** et efface-le
-**dans la même commande** : `<commande de test du langage> test/zz_probe_<nom>_test.dart; rm test/zz_probe_<nom>_test.dart`.
-Pas de `zz_debug_`, `zz_tmp_` ni de copie ailleurs : le hook ne connaît que `zz_probe_*`, et un refus ne se
-contourne pas (Bash, autre nom, autre dossier). Un probe n'est jamais gelé ; s'il en reste un, ton gate
-rougit (`test_freeze_check`). Ne lance pas toute la suite tant qu'un probe existe.
+Le probe pour débugger un test gelé, et la gestion d'erreur que ton refactor garde : `doctrine-ecrivain`, déjà
+chargée.
 
 ## Interdits
 

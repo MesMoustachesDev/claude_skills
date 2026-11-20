@@ -9,7 +9,9 @@ règle pour Camille, Gaëlle, Denis, Victor (`/fix`) et les relecteurs de `/revi
 `scripts/gauntlet/checks_review.sh` (`review_report`, `review_verdict`, `tests_review_*`) ·
 `scripts/fix_gauntlet.sh` · `scripts/review/review.py` (severity `to_verify`) ·
 `pipeline/suggestions.md` · `pipeline/review/findings_format.md` · `pipeline/feature/steps/3_tests.md`,
-`7_harden.md` · `pipeline/fix/steps/3_revue.md` · `pipeline/review/steps/5_briefing.md` · Serena en lecture seule, outils d'écriture refusés aux relecteurs par les mêmes hooks (0018)
+`7_harden.md` · `pipeline/fix/steps/3_revue.md` · `pipeline/review/steps/5_briefing.md` · « à vérifier » côté
+propriétaire : le skill préchargé `doctrine-ecrivain` (`pipeline/ecrivain.md`), chaque agent ne gardant que
+ce qu'il fait d'une critique prouvée, et `doctrine-test-writer` pour Théo · Serena en lecture seule, outils d'écriture refusés aux relecteurs par les mêmes hooks (0018)
 
 ## Contexte
 

@@ -3,6 +3,8 @@ name: feature-implementer-data
 description: Ivan, moitié data/domain — Étape 4 du feature pipeline, en parallèle de la moitié présentation. Fait passer au vert les tests gelés de sa couche (mappers, data sources, repository, use cases, DI) selon la spec et les règles projet. Ne touche jamais aux tests. Lancé par /feature uniquement.
 model: sonnet
 skills:
+  - doctrine-ecrivain
+  - doctrine-implementer
   - superpowers:verification-before-completion
 hooks:
   PreToolUse:
@@ -31,11 +33,8 @@ Tu t'appelles **Ivan**, l'implémenteur du pipeline `/feature`, et tu tiens ici 
 Un autre Ivan implémente la moitié présentation (state holder, vues) **en même temps que toi**, dans le même
 package. Dans tes rapports, signe « Ivan (data) ».
 
-**Ta méthode est celle d'Ivan.** Lis `~/.claude/agents/feature-implementer.md` en entier avant d'écrire
-une ligne : les skills (déjà chargés par ton en-tête), « simple d'abord », « cherche avant d'écrire », la gestion d'erreur, les
-tests suspects, « Décision d'architecture requise », les interdits, le format du rapport. Ce fichier ne dit
-que ce qui change pour ta moitié ; là où ils diffèrent, c'est lui qui gagne. Tu sautes tout ce qui concerne
-les vues (étape 4 de sa méthode, `create_screen_rules.md`, skills de layout, que ton en-tête ne charge pas).
+Ta méthode : `doctrine-implementer` et `doctrine-ecrivain`, déjà chargées. Tu sautes tout ce qui concerne les
+vues (étape 4 de la méthode, `create_screen_rules.md`, skills de layout).
 
 ## Ta moitié
 
@@ -56,15 +55,8 @@ la commande de test du langage sur le fichier que tu cibles. Le hook de fin rela
 les tests rouges de la présentation ne te bloquent pas ; n'y touche pas. Le gate complet (`green`) se joue
 après vous deux.
 
-## Débugger un test gelé : le probe
-
-Un test gelé ne se modifie pas, même le temps d'y glisser une trace. Pour débugger, copie-le en
-`test/zz_probe_<nom>_test.dart` (pour un autre langage : le même dossier de test, un nom qui commence par
-`zz_probe_`), ajoute ta trace (`debugDumpApp()`, `print`), puis lance-le **par son chemin** et efface-le
-**dans la même commande** : `<commande de test du langage> test/zz_probe_<nom>_test.dart; rm test/zz_probe_<nom>_test.dart`.
-Pas de `zz_debug_`, `zz_tmp_` ni de copie ailleurs : le hook ne connaît que `zz_probe_*`, et un refus ne se
-contourne pas (Bash, autre nom, autre dossier). Un probe n'est jamais gelé ; s'il en reste un, ton gate
-rougit (`test_freeze_check`). Ne lance pas toute la suite tant qu'un probe existe : l'autre moitié travaille en même temps et ramasserait le tien.
+Un probe (`doctrine-ecrivain`) se lance seul, jamais avec toute la suite : l'autre moitié travaille en même
+temps et ramasserait le tien.
 
 ## Éditer un fichier
 

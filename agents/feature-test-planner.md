@@ -34,7 +34,7 @@ chaque passage de la suite, à chaque refactor et à chaque re-gel.
 ## Ce que tu reçois
 
 Le nom de la feature, `spec.md`, `cadrage.md`, `archi.json`, le package. Tu lis ce que lit Théo à
-l'étape 3 (son fichier d'agent, `feature-test-writer.md`, « Ce que tu lis ») : la spec, les contrats du
+l'étape 3 (sa méthode, `~/.claude/pipeline/test_writer.md`, « Ce que tu lis ») : la spec, les contrats du
 domain, les events et states, le fichier de clés, les modèles de données. Jamais les implémentations du
 data, les vues ni le state holder.
 

@@ -2,14 +2,17 @@
 
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-05
 (tests sobres, plus bas), le 2026-11-16 (rouge pour la bonne raison), le 2026-11-19 (probes de debug),
-le 2026-11-20 (une seule définition du probe) ; amendée par 0009 (liste des tests avant l'écriture)
+le 2026-11-20 (une seule définition du probe ; le probe des agents dans un skill préchargé) ; amendée par
+0009 (liste des tests avant l'écriture)
 Amendée par 0017 (pas d'interpréteur pour les sous-agents)
 Où elle vit : `commands/feature.md` (étapes 3, 3b, 4) · `pipeline/feature/steps/3_tests.md` (gel,
 re-gel) · `hooks/pipeline-restrict-writes.sh` et `hooks/fix-restrict-writes.sh` (zone `zz_probe_*`) ·
 `scripts/gauntlet/checks_test.sh` (`red_check`, `test_freeze_check`, `tests_added`) ·
 `scripts/gauntlet/lib.sh` (`PROBE_ERE`, `find_probes`) ·
-`scripts/pipeline.sh freeze|refreeze` · `scripts/fix_gauntlet.sh` (`no_probes`) · corps des agents
-qui écrivent du code (« Débugger un test gelé : le probe »)
+`scripts/pipeline.sh freeze|refreeze` · `scripts/fix_gauntlet.sh` (`no_probes`) · le skill préchargé
+`doctrine-ecrivain` (`pipeline/ecrivain.md`, « Débugger un test gelé : le probe »), une seule copie pour
+Ivan et ses moitiés, Nina, Hugo, Fanny et Bastien · la méthode de Théo, `doctrine-test-writer`
+(`pipeline/test_writer.md`)
 
 ## Contexte
 

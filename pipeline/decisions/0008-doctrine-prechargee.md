@@ -2,7 +2,8 @@
 
 Statut : acceptée (2026-11-05), remplace 0006 ; amendée le 2026-11-06 par 0011 (doctrine d'un langage) ; amendée le
 2026-11-19 (config des scripts hors de `.claude/rules/`, règles d'écran sous `paths:`) ; amendée le 2026-11-20
-(le banc précharge les skills comme pour un sous-agent)
+(le banc précharge les skills comme pour un sous-agent ; doctrine commune des agents qui écrivent, moitiés en
+« noyau + delta »)
 Où elle vit : le champ `skills:` des fichiers d'agent · `skills/doctrine-*` (liens vers les fichiers de
 `pipeline/` et des templates) · `.claude/rules/` des projets · `scripts/gauntlet/doctor.sh` et
 `steps/00_preconditions.md` (règle projet absente) · `pipeline/bench/skills.py` (le banc) · `.claude/pipeline/` des projets et ses lecteurs (`stack.sh`,
@@ -21,8 +22,9 @@ fichiers de `.claude/rules/` du projet, chargés d'office.
 ## Décision
 
 - La doctrine du pipeline est préchargée par `skills:` : `create_test` et `debug_issue` (des commandes),
-  `doctrine-review-grid`, `doctrine-suggestions`, `doctrine-answers`, `doctrine-spec-template` (des liens vers
-  `pipeline/*.md` et le template de spec : une seule source).
+  `doctrine-review-grid`, `doctrine-suggestions`, `doctrine-answers`, `doctrine-spec-template`,
+  `doctrine-ecrivain`, `doctrine-implementer`, `doctrine-test-writer` (des liens vers `pipeline/*.md` et le
+  template de spec : une seule source).
 - Les règles d'un projet (`create_screen_rules.md`, `pr_rules.md`) vivent dans son `.claude/rules/`. Absente,
   le doctor la signale et le preflight demande à Thibault : la créer depuis le template, prendre le template
   tel quel (même copie), ou s'en passer (`rules.none`).
@@ -71,6 +73,22 @@ fichiers de `.claude/rules/` du projet, chargés d'office.
     se mettrait à précharger lui aussi) : passe cassée, sans juge. `--dry` fait le même contrôle sur le
     message construit et l'écrit à côté des résultats.
   - Un skill de `skills:` sans fichier (skill intégré à Claude Code, plugin absent) : le banc refuse la passe.
+
+- **Amendement du 2026-11-20 (décision de Thibault, « lance le 11 ») : doctrine commune des agents qui écrivent,
+  moitiés en « noyau + delta ».** Le probe était copié dans sept agents, « à vérifier » côté propriétaire dans
+  quatre, la gestion d'erreur mot pour mot dans Ivan ; les moitiés d'Ivan et de Théo lisaient le fichier de
+  l'agent complet par « lis X » (contraire à la règle ci-dessus), ce qui mettait le probe deux fois dans le
+  contexte d'une moitié d'Ivan.
+  - `doctrine-ecrivain` (`pipeline/ecrivain.md`) : le probe (0001), pas d'interpréteur (0017), « à vérifier »
+    côté propriétaire (0002), la gestion d'erreur. Préchargé par Ivan et ses moitiés, Nina, Hugo, Fanny,
+    Bastien. Chaque agent ne garde que son écart : le check de son gate, ce qu'il fait d'une critique prouvée.
+  - `doctrine-implementer` (`pipeline/implementer.md`) et `doctrine-test-writer` (`pipeline/test_writer.md`) :
+    la méthode d'Ivan et celle de Théo. L'agent complet et chaque moitié les préchargent et ne gardent que
+    leur zone, leur gate et leur rapport.
+  - Restent dans le corps des agents : « Serena (symboles entiers) » (0018, environ 200 tokens en ligne contre
+    1 300 pour précharger `serena.md`), « Éditer un fichier » (porté aussi par des agents qui n'écrivent pas de
+    code) et « Le dev, c'est Thibault » (même raison ; il passe dans le noyau pour Ivan et Théo, que leurs
+    moitiés lisaient chez l'agent complet).
 
 ## Conséquences
 
