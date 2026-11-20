@@ -21,6 +21,10 @@ Lis le JSON. Ce qu'il contient, par pipeline (`kinds.feature`, `kinds.fix`) :
 
 - `this_week` / `previous_weeks` / `trend` : moyennes par run des métriques de `metrics`, et le sens
   (`↑` `↓` `=` à ±15 %, `?` sans données). Le sens souhaité est dans `metrics[clé][1]`.
+- `trend_median`, `distribution` (min, p25, médiane, p75, max, valeurs, et les 3 runs qui pèsent le plus
+  avec leur part du total) et `carried_by_one` (métrique → le run sans lequel la tendance disparaît).
+  **Une moyenne seule ne conclut rien** : si moyenne et médiane divergent, ou si `carried_by_one` nomme un
+  run, la tendance est celle d'un run, pas du pipeline. Dis-le, et cherche la cause dans ce run.
 - `weekly` (courbe), `by_size` (features S/M/L : ne compare pas un L à un S), `miss_reasons` (fix : pourquoi
   les tests ont laissé passer le bug).
 - `agents_this_week` / `agents_previous` : unités de coût, heures actives, lancements et modèles par agent.
@@ -81,7 +85,8 @@ proposition dit si elle l'amende.
 Envoie la page avec `SendUserFile` (`~/.claude-local/retro/AAAA-Www.html`, display `render`). Elle nomme
 des projets : jamais d'Artifact publié ni de copie dans `~/.claude`. Puis un message court :
 
-- une ligne par pipeline : runs finis, et les 3 mouvements les plus nets (métrique, avant → maintenant) ;
+- une ligne par pipeline : runs finis, et les 3 mouvements les plus nets en **médiane** (métrique, avant →
+  maintenant), avec, pour chacun, « réparti sur les runs » ou « porté par <run> (x % du total) » ;
 - **Conclusions** (3 au plus) : ce qui s'améliore, ce qui se dégrade, pourquoi, avec le run qui le montre ;
 - **Suivi** des changements des semaines d'avant ;
 - **Propositions** numérotées : changement, mesure qui le justifie, métrique qui dira s'il a marché.

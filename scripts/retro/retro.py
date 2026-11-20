@@ -306,12 +306,53 @@ def per_run(rows: list, field: str):
     return round(sum(vals) / len(vals), 2) if vals else None
 
 
+def field_of(key: str) -> str:
+    return key.replace("_per_run", "")
+
+
+def quantile(xs: list, q: float):
+    xs = sorted(xs)
+    if not xs:
+        return None
+    i = (len(xs) - 1) * q
+    lo, hi = int(i), min(int(i) + 1, len(xs) - 1)
+    return round(xs[lo] + (xs[hi] - xs[lo]) * (i - lo), 2)
+
+
+def distribution(rows: list, key: str) -> dict:
+    """min, quartiles, max, et les 3 runs qui pèsent le plus (part du total) : une moyenne ne dit pas si
+    un seul run tire tout."""
+    f = field_of(key)
+    vals = [(r.get(f), f"{r['project']}/{r['name']}") for r in rows if r.get(f) is not None]
+    xs = [v for v, _ in vals]
+    if not xs:
+        return {"n": 0}
+    total = sum(xs)
+    top = sorted(vals, key=lambda t: -t[0])[:3]
+    return {"n": len(xs), "min": quantile(xs, 0), "p25": quantile(xs, .25), "median": quantile(xs, .5),
+            "p75": quantile(xs, .75), "max": quantile(xs, 1), "values": [round(x, 2) for x in sorted(xs)],
+            "top": [{"run": n, "value": round(v, 2), "share": round(v / total, 2) if total else None} for v, n in top]}
+
+
+def carried_by_one(cur: list, before: list, key: str):
+    """Le run de la semaine qui porte à lui seul la tendance : sans lui, elle redevient « = » ou s'inverse."""
+    f = field_of(key)
+    rows = [r for r in cur if r.get(f) is not None]
+    if len(rows) < 2:
+        return None
+    prev = per_run(before, f)
+    t = trend(per_run(rows, f), prev)
+    if t in ("=", "?"):
+        return None
+    top = max(rows, key=lambda r: r[f])
+    t2 = trend(per_run([r for r in rows if r is not top], f), prev)
+    return f"{top['project']}/{top['name']}" if t2 != t else None
+
+
 def summarize(rows: list) -> dict:
     s = {"runs": len(rows)}
     for key in METRICS:
-        field = key.replace("_per_run", "")
-        field = {"lead_h": "lead_h", "active_h": "active_h", "wait_h": "wait_h"}.get(field, field)
-        s[key] = per_run(rows, field)
+        s[key] = per_run(rows, field_of(key))
     s["units_median"] = median([r.get("units") for r in rows])
     return s
 
@@ -365,6 +406,9 @@ def collect(weeks_back: int) -> str:
             "this_week": cs,
             "previous_weeks": bs,
             "trend": {k: trend(cs.get(k), bs.get(k)) for k in METRICS},
+            "trend_median": {k: trend(distribution(cur, k).get("median"), distribution(before, k).get("median")) for k in METRICS},
+            "distribution": {k: {"this_week": distribution(cur, k), "previous": distribution(before, k)} for k in METRICS},
+            "carried_by_one": {k: v for k in METRICS if (v := carried_by_one(cur, before, k))},
             "weekly": {w: summarize([r for r in by_week[w] if r["kind"] == kind]) for w in weeks},
             "by_size": {sz: summarize([r for w in weeks for r in by_week[w] if r["kind"] == kind and r["size"] == sz])
                         for sz in ("S", "M", "L")} if kind == "feature" else {},
@@ -481,6 +525,27 @@ def cell(metric: str, v) -> str:
     return mu(v) if metric.startswith("units") else str(v)
 
 
+def strip(metric: str, cur: dict, prev: dict) -> str:
+    """Un point par run : gris = semaines d'avant, plein = cette semaine ; la barre = p25–p75 d'avant."""
+    xs = (cur.get("values") or []) + (prev.get("values") or [])
+    if not xs:
+        return ""
+    lo, hi = min(xs), max(xs)
+    rng = (hi - lo) or 1
+    w, h = 140, 18
+
+    def x(v):
+        return 4 + (v - lo) / rng * (w - 8)
+    out = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}"><title>min {cell(metric, cur.get("min"))} · '
+           f'p25 {cell(metric, cur.get("p25"))} · méd. {cell(metric, cur.get("median"))} · '
+           f'p75 {cell(metric, cur.get("p75"))} · max {cell(metric, cur.get("max"))}</title>']
+    if prev.get("p25") is not None:
+        out.append(f'<rect x="{x(prev["p25"]):.1f}" y="7" width="{max(1, x(prev["p75"]) - x(prev["p25"])):.1f}" height="4" fill="currentColor" opacity=".15"/>')
+    out += [f'<circle cx="{x(v):.1f}" cy="9" r="2" fill="currentColor" opacity=".25"/>' for v in prev.get("values") or []]
+    out += [f'<circle cx="{x(v):.1f}" cy="9" r="3" fill="var(--up)"/>' for v in cur.get("values") or []]
+    return "".join(out) + "</svg>"
+
+
 def spark(vals: list) -> str:
     pts = [v for v in vals if v is not None]
     if len(pts) < 2:
@@ -505,16 +570,25 @@ table{{border-collapse:collapse;width:100%;margin:8px 0;font-variant-numeric:tab
 td,th{{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right}} td:first-child,th:first-child{{text-align:left}}
 .bad{{color:var(--up)}} .good{{color:var(--down)}}
 </style></head><body><h1>Retro technique, semaine {e(rep['week'])}</h1>
-<p class="mute">Unités = coût relatif à un token d'entrée (cache écrit ×1,25, lu ×0,1, sortie ×5). Comparaison : cette semaine contre la moyenne par run des semaines d'avant.</p>"""]
+<p class="mute">Unités = coût relatif à un token d'entrée (cache écrit ×1,25, lu ×0,1, sortie ×5). Comparaison : cette semaine contre les semaines d'avant, en moyenne et en médiane. Répartition : un point par run (gris : avant, plein : cette semaine ; barre : p25–p75 d'avant ; survol : quartiles). « Porté par » : sans ce run, la tendance disparaît.</p>"""]
     for kind, k in rep["kinds"].items():
         weeks = sorted(k["weekly"])
         parts.append(f"<h2>/{kind} — {k['this_week']['runs']} run(s) finis cette semaine, {k['previous_weeks']['runs']} avant</h2>")
-        parts.append('<div class="wrap"><table><tr><th>Métrique</th><th>Cette semaine</th><th>Avant</th><th>Tendance</th><th>Semaines</th></tr>')
+        parts.append('<div class="wrap"><table><tr><th>Métrique</th><th>Moy.</th><th>Méd.</th><th>Avant moy. / méd.</th>'
+                     '<th>Tendance moy. / méd.</th><th>Répartition des runs</th><th>Porté par</th><th>Semaines</th></tr>')
         for m, (label, want) in rep["metrics"].items():
-            c, p, t = k["this_week"].get(m), k["previous_weeks"].get(m), k["trend"].get(m)
-            cls = "" if t in ("=", "?") else ("good" if (t == "↓") == (want == "down") else "bad")
-            parts.append(f"<tr><td>{e(label)}</td><td>{cell(m, c)}</td><td>{cell(m, p)}</td>"
-                         f"<td class='{cls}'>{t}</td><td>{spark([k['weekly'][w].get(m) for w in weeks])}</td></tr>")
+            c, p = k["this_week"].get(m), k["previous_weeks"].get(m)
+            dc, dp = k["distribution"][m]["this_week"], k["distribution"][m]["previous"]
+
+            def cls(t):
+                return "" if t in ("=", "?") else ("good" if (t == "↓") == (want == "down") else "bad")
+            t, tm = k["trend"].get(m), k["trend_median"].get(m)
+            one = k["carried_by_one"].get(m)
+            parts.append(f"<tr><td>{e(label)}</td><td>{cell(m, c)}</td><td>{cell(m, dc.get('median'))}</td>"
+                         f"<td>{cell(m, p)} / {cell(m, dp.get('median'))}</td>"
+                         f"<td><span class='{cls(t)}'>{t}</span> / <span class='{cls(tm)}'>{tm}</span></td>"
+                         f"<td>{strip(m, dc, dp)}</td><td class='bad'>{e(one or '')}</td>"
+                         f"<td>{spark([k['weekly'][w].get(m) for w in weeks])}</td></tr>")
         parts.append("</table></div>")
         if k.get("by_size"):
             parts.append("<p><b>Par taille</b> (toutes les semaines comparées) : " + " · ".join(
