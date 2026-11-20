@@ -156,16 +156,17 @@ check_no_stubs() {
   return 1
 }
 
-# no_temp_markers — aucun marqueur TEMP, println/print ni printStackTrace() dans src/ et les tests du périmètre.
+# no_temp_markers — aucun marqueur TEMP, log [DEBUG_ISSUE] (règle debug_issue, /fix → no_debug_markers),
+# println/print ni printStackTrace() dans src/ et les tests du périmètre.
 check_no_temp_markers() {
   local dirs="" d hits
   for d in $(stack_dirs); do [ -d "$PKG_DIR/$d" ] && dirs="$dirs $PKG_DIR/$d"; done
   [ -n "$dirs" ] || return 0
   # shellcheck disable=SC2086
-  hits="$(grep -rnE --include='*.kt' --include='*.java' 'TEMP VISUAL TEST|TEMP PIPELINE|(^|[^A-Za-z0-9_.])println?\(|System\.out\.print|printStackTrace\(\)' $dirs 2>/dev/null \
+  hits="$(grep -rnE --include='*.kt' --include='*.java' 'TEMP VISUAL TEST|TEMP PIPELINE|\[DEBUG_ISSUE\]|(^|[^A-Za-z0-9_.])println?\(|System\.out\.print|printStackTrace\(\)' $dirs 2>/dev/null \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|\*|/\*)' | sed "s#^$PKG_DIR/##" | filter_scope_lines "$PKG_REL/")"
   [ -z "$hits" ] && return 0
-  printf '%s\n' "$hits"; printf '\nmarqueurs temporaires, println() ou printStackTrace() à retirer (Log / Timber, ou rien)\n'
+  printf '%s\n' "$hits"; printf '\nmarqueurs temporaires, logs [DEBUG_ISSUE], println() ou printStackTrace() à retirer (Log / Timber, ou rien)\n'
   return 1
 }
 

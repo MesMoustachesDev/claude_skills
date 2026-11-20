@@ -1256,7 +1256,11 @@ def frozen_test_files(c):
         for td in test_dirs(c, pkg):
             files += changed_files(c, f"{pkg}/{td}", "HEAD")
     # Un probe (zz_probe_*, copie de debug d'un test, ADR 0001) n'est jamais gelé.
-    return [f for f in files if not os.path.basename(f).startswith("zz_probe_")]
+    return [f for f in files if not PROBE_RE.search(f)]
+
+
+# Un probe : copie Python de PROBE_ERE (scripts/gauntlet/lib.sh), la même regex, à garder identique.
+PROBE_RE = re.compile(r"(^|/)zz_probe_[^/]*$")
 
 
 def cmd_freeze(c, args):

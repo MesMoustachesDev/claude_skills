@@ -1,12 +1,13 @@
 # 0001 — Les tests sont écrits et gelés avant l'implémentation
 
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-05
-(tests sobres, plus bas), le 2026-11-16 (rouge pour la bonne raison), le 2026-11-19 (probes de debug) ;
-amendée par 0009 (liste des tests avant l'écriture)
+(tests sobres, plus bas), le 2026-11-16 (rouge pour la bonne raison), le 2026-11-19 (probes de debug),
+le 2026-11-20 (une seule définition du probe) ; amendée par 0009 (liste des tests avant l'écriture)
 Amendée par 0017 (pas d'interpréteur pour les sous-agents)
 Où elle vit : `commands/feature.md` (étapes 3, 3b, 4) · `pipeline/feature/steps/3_tests.md` (gel,
 re-gel) · `hooks/pipeline-restrict-writes.sh` et `hooks/fix-restrict-writes.sh` (zone `zz_probe_*`) ·
 `scripts/gauntlet/checks_test.sh` (`red_check`, `test_freeze_check`, `tests_added`) ·
+`scripts/gauntlet/lib.sh` (`PROBE_ERE`, `find_probes`) ·
 `scripts/pipeline.sh freeze|refreeze` · `scripts/fix_gauntlet.sh` (`no_probes`) · corps des agents
 qui écrivent du code (« Débugger un test gelé : le probe »)
 
@@ -93,6 +94,16 @@ la fenêtre ; elle ne la ferme pas.
 
 0017 ferme en amont le chemin qu'empruntaient ces copies (python, perl ou node inline chez les
 sous-agents) ; le gauntlet reste le filet en fin d'étape.
+
+## Amendement du 2026-11-20 : une seule définition du probe
+
+La regex du probe, `(^|/)zz_probe_[^/]*$`, était recopiée cinq fois (`checks_test.sh` quatre fois,
+`no_probes` de `fix_gauntlet.sh`), `pipeline.py` testait le préfixe du nom à sa façon et `is_probe_path` de
+`fix/lib.sh` par un motif `case`. Une copie qui dérive laisse geler un probe d'un côté et le refuse de
+l'autre. Désormais `PROBE_ERE` et `find_probes` (filtre des chemins lus sur l'entrée) vivent dans
+`scripts/gauntlet/lib.sh`, et tous les scripts shell les utilisent ; `pipeline.py` garde une copie Python,
+`PROBE_RE`, la même regex, signalée comme à garder identique. Les hooks gardent leurs motifs de zone
+(`<dossier de test>/zz_probe_*`) : ils disent où un probe peut s'écrire, pas ce qu'est un probe.
 
 ## Hors champ
 

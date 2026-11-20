@@ -343,6 +343,31 @@ show_at() {
 git_in() { local sub; sub="$(submodule_of "$1")"; shift; git -C "$PROJECT_ROOT${sub:+/$sub}" "$@"; }
 
 # ---------------------------------------------------------------------------
+# Probes (ADR 0001)
+# ---------------------------------------------------------------------------
+# Un probe est une copie de debug d'un test, `zz_probe_*`, effacée dans la commande qui l'a lancée : jamais gelé,
+# jamais compté comme un test, rouge s'il en reste un. Seule définition côté shell ; pipeline.py en a la copie Python.
+PROBE_ERE='(^|/)zz_probe_[^/]*$'
+# find_probes — les chemins de l'entrée standard qui sont des probes (un par ligne).
+find_probes() { grep -E "$PROBE_ERE"; }
+
+# ---------------------------------------------------------------------------
+# Lectures de sécurité partagées par /feature et /fix
+# ---------------------------------------------------------------------------
+# fetch_redirect_on <fichier relatif>… — fetch() serveur JS/TS sur une URL non constante qui suit les
+# redirections (gauntlet/fetch_redirect.py), parmi les fichiers JS/TS donnés. Heuristique : sort en [WARN]
+# fichier:ligne et rend vert ; NA_RC sans fichier JS/TS (l'appelant dit lesquels il a donnés).
+fetch_redirect_on() {
+  local files out
+  files="$(printf '%s\n' "$@" | grep -E '\.[cm]?[jt]s$')"
+  [ -n "$files" ] || return "$NA_RC"
+  # shellcheck disable=SC2086
+  out="$(python3 "$GAUNTLET_LIB_DIR/fetch_redirect.py" "$PROJECT_ROOT" $files)"
+  [ -n "$out" ] && printf '%s\n' "$out" || info "aucun fetch() serveur qui suit les redirections d'une URL non constante"
+  return 0
+}
+
+# ---------------------------------------------------------------------------
 # Périmètre modifié (mode extend)
 # ---------------------------------------------------------------------------
 # SCOPE_FILE : une ligne par élément, relative à PROJECT_ROOT —
@@ -635,15 +660,23 @@ is_expensive() { case " $EXPENSIVE_CHECKS " in *" $1 "*) return 0 ;; esac; retur
 
 # run_checks <label> <check[:mode]>... — exécute, journalise, résume. Les checks coûteux sont
 # sautés si un check rapide a échoué avant eux (inutile de muter un code qui ne passe pas ses tests).
+# Une seule boucle pour /feature (gauntlet.sh) et /fix (fix_gauntlet.sh). L'appelant donne son en-tête :
+#   RUN_OUT   dossier de last_<label>.{log,json}           (défaut : GAUNTLET_OUT)
+#   RUN_HEAD  première ligne du log                         (défaut : celle d'une feature, package et périmètre)
+#   RUN_KIND  clé du nom dans le JSON, RUN_NAME sa valeur   (défaut : feature, FEATURE)
+# RUN_NA : les non applicables. Un check peut y ajouter les siens, plus fins (check@package, conventions du fix).
 run_checks() {
   local label="$1"; shift
-  local log="$GAUNTLET_OUT/last_${label}.log" json="$GAUNTLET_OUT/last_${label}.json"
+  local out="${RUN_OUT:-${GAUNTLET_OUT:-}}" kind="${RUN_KIND:-feature}" id="${RUN_NAME:-${FEATURE:-}}"
+  local log="$out/last_${label}.log" json="$out/last_${label}.json"
   : > "$log"
   # Le bloc tourne dans un sous-shell (pipe vers tee) : le verdict passe par le fichier JSON,
   # pas par des variables — elles seraient perdues à la sortie du pipe.
   {
-    local failed="" skipped="" passed="" na="" timings="" spec name mode rc t0 dt fast_failed=0
-    printf 'gauntlet %s — feature %s — package %s — périmètre : %s — %s\n' "$label" "$FEATURE" "$PKG_REL" "$(scope_summary)" "$(date '+%Y-%m-%d %H:%M:%S')"
+    local failed="" skipped="" passed="" timings="" spec name mode rc t0 dt fast_failed=0
+    RUN_NA=""
+    if [ -n "${RUN_HEAD:-}" ]; then printf '%s\n' "$RUN_HEAD"
+    else printf 'gauntlet %s — feature %s — package %s — périmètre : %s — %s\n' "$label" "$FEATURE" "$PKG_REL" "$(scope_summary)" "$(date '+%Y-%m-%d %H:%M:%S')"; fi
     for spec in "$@"; do
       name="${spec%%:*}"; mode=""; [[ "$spec" == *:* ]] && mode="${spec#*:}"
       section "$name${mode:+ ($mode)}"
@@ -653,14 +686,15 @@ run_checks() {
       # Check propre à un langage, sans version pour celui du package : dit, compté à part, jamais « passé ».
       if ! declare -F "check_$name" >/dev/null; then
         printf '[N/A]  %s : non applicable à %s (aucune version de ce check pour ce langage)\n' "$name" "${STACK:-ce package, langage non reconnu}"
-        na="$na $name"; continue
+        RUN_NA="$RUN_NA $name"; continue
       fi
       t0=$SECONDS; "check_$name" "$mode"; rc=$?; dt=$((SECONDS-t0))
       # NA_RC : le langage a ce check, mais le projet n'a pas l'outil qu'il lance (pas de formateur, pas de
-      # couverture configurée) ; le check a dit pourquoi. Non applicable, comme ci-dessus.
+      # couverture configurée), ou rien à lire (fix : aucune source JS/TS) ; le check a dit pourquoi. Non
+      # applicable, comme ci-dessus.
       if [ "$rc" -eq "$NA_RC" ]; then
-        printf '[N/A]  %s : non applicable à ce package (%s : outil absent du projet)\n' "$name" "${STACK:-langage non reconnu}"
-        na="$na $name"; continue
+        printf '[N/A]  %s : non applicable%s\n' "$name" "${STACK:+ à ce package ($STACK : outil absent du projet)}"
+        RUN_NA="$RUN_NA $name"; continue
       fi
       if [ "$rc" -eq 0 ]; then ok "$name (${dt}s)"; passed="$passed $name"
       else ko "$name (${dt}s)"; failed="$failed $name"; is_expensive "$name" || fast_failed=1; fi
@@ -670,11 +704,11 @@ run_checks() {
     [ -n "$passed" ]  && printf '  passés  :%s\n' "$passed"
     [ -n "$failed" ]  && printf '  échoués :%s\n' "$failed"
     [ -n "$skipped" ] && printf '  sautés  :%s\n' "$skipped"
-    [ -n "$na" ]      && printf '  non applicables à %s :%s\n' "${STACK:-ce langage}" "$na"
-    jq -n --arg profile "$label" --arg feature "$FEATURE" --arg stack "$STACK" --arg na "$na" \
+    [ -n "$RUN_NA" ]  && printf '  non applicables%s :%s\n' "${STACK:+ à $STACK}" "$RUN_NA"
+    jq -n --arg profile "$label" --arg kind "$kind" --arg id "$id" --arg stack "${STACK:-}" --arg na "$RUN_NA" \
           --argjson ok "$([ -z "$failed" ] && echo true || echo false)" \
           --arg passed "$passed" --arg failed "$failed" --arg skipped "$skipped" --arg timings "$timings" \
-          '{profile:$profile, feature:$feature, ok:$ok, date:(now|todate),
+          '{profile:$profile} + {($kind):$id} + {ok:$ok, date:(now|todate),
             passed:($passed|split(" ")|map(select(.!=""))),
             failed:($failed|split(" ")|map(select(.!=""))),
             skipped:($skipped|split(" ")|map(select(.!=""))),

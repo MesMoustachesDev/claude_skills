@@ -157,7 +157,7 @@ check_no_debug_markers() {
 # Probe (ADR 0001) : copie de debug d'un test, permise à Fanny et à Bastien, effacée dans la commande qui l'a lancée.
 check_no_probes() {
   local hits
-  hits="$(git -C "$PROJECT_ROOT" ls-files --cached --others --exclude-standard 2>/dev/null | grep -E '(^|/)zz_probe_[^/]*$' | head -20)"
+  hits="$(git -C "$PROJECT_ROOT" ls-files --cached --others --exclude-standard 2>/dev/null | find_probes | head -20)"
   [ -z "$hits" ] && return 0
   printf '%s\n' "$hits" | sed 's/^/  /'
   ko "probe(s) zz_probe_* oublié(s) : efface-les (rm), ils ne font pas partie de la suite et ne se gèlent pas"
@@ -305,14 +305,14 @@ check_conventions() {
     for c in design_system l10n_strings; do
       if ! grep -qsE "^check_${c}\(\)" "$CLAUDE_STACKS_DIR/$lang"/checks*.sh "$SCRIPTS"/gauntlet/checks_*.sh; then
         info "$pkg : $c non applicable à ${lang:-ce langage} (aucune version de ce check)"
-        FIX_NA="$FIX_NA $c@$pkg"; continue
+        RUN_NA="$RUN_NA $c@$pkg"; continue
       fi
       if GAUNTLET_MODE=extend GAUNTLET_PACKAGE="$pkg" GAUNTLET_FEATURES_ROOT="$FIX_OUT/conventions" GAUNTLET_KEEP_FORMAT_LINES=1 \
         "$SCRIPTS/gauntlet.sh" "$c" "$(printf '%s' "$pkg" | tr '/' '_')" > "$FIX_OUT/conventions_$c.out" 2>&1; then
         # Vert ou non applicable (outil absent du projet) : le second se dit, il n'est pas « conforme ».
         if grep -q '^\[N/A\]' "$FIX_OUT/conventions_$c.out"; then
           info "$pkg : $c non applicable ($(grep -m1 '^\[N/A\]' "$FIX_OUT/conventions_$c.out" | sed 's/^\[N\/A\][[:space:]]*//'))"
-          FIX_NA="$FIX_NA $c@$pkg"
+          RUN_NA="$RUN_NA $c@$pkg"
         else info "$pkg : $c conforme"; fi
         continue
       fi
@@ -325,15 +325,12 @@ check_conventions() {
 
 # Heuristique : sort en [WARN] fichier:ligne et rend toujours vert (gauntlet/fetch_redirect.py).
 check_server_fetch_redirect() {
-  local base files out
+  local base files
   base="$(state_get .base_sha)"
   [ -n "$base" ] || { ko "fix.json → base_sha absent"; return 1; }
-  files="$(changed_since "$base" | while IFS= read -r f; do is_test_path "$f" || printf '%s\n' "$f"; done | grep -E '\.[cm]?[jt]s$')"
-  [ -n "$files" ] || { info "aucun fichier JS/TS modifié hors tests"; return "$NA_RC"; }
+  files="$(changed_since "$base" | while IFS= read -r f; do is_test_path "$f" || printf '%s\n' "$f"; done)"
   # shellcheck disable=SC2086
-  out="$(python3 "$SCRIPTS/gauntlet/fetch_redirect.py" "$PROJECT_ROOT" $files)"
-  [ -n "$out" ] && printf '%s\n' "$out" || info "aucun fetch() serveur qui suit les redirections d'une URL non constante"
-  return 0
+  fetch_redirect_on $files || { info "aucun fichier JS/TS modifié hors tests"; return "$NA_RC"; }
 }
 
 check_review_report() {
@@ -402,26 +399,9 @@ fi
 case "$target" in green|target_green|device_green) FIX_PHASE=green ;; *) FIX_PHASE=red ;; esac
 FIX_SHOTS_DIR="$FIX_DIR/shots/$FIX_PHASE"
 
-log="$FIX_OUT/last_${target}.log"; json="$FIX_OUT/last_${target}.json"
-: > "$log"
-{
-  passed=""; failed=""; FIX_NA=""   # FIX_NA : checks non applicables (check@package), posés par conventions
-  printf 'fix_gauntlet %s — fix %s — %s\n' "$target" "$FIX_NAME" "$(date '+%Y-%m-%d %H:%M:%S')"
-  for c in $checks; do
-    section "$c"
-    "check_$c"; rc=$?
-    if [ "$rc" = 0 ]; then ok "$c"; passed="$passed $c"
-    elif [ "$rc" = "$NA_RC" ]; then printf '[N/A]  %s\n' "$c"; FIX_NA="$FIX_NA $c"
-    else ko "$c"; failed="$failed $c"; fi
-  done
-  section "résumé $target"
-  [ -n "$passed" ] && printf '  passés  :%s\n' "$passed"
-  [ -n "$failed" ] && printf '  échoués :%s\n' "$failed"
-  [ -n "$FIX_NA" ] && printf '  non applicables :%s\n' "$FIX_NA"
-  jq -n --arg p "$target" --arg f "$FIX_NAME" --argjson ok "$([ -z "$failed" ] && echo true || echo false)" \
-        --arg passed "$passed" --arg failed "$failed" --arg na "$FIX_NA" \
-        '{profile:$p, fix:$f, ok:$ok, date:(now|todate),
-          passed:($passed|split(" ")|map(select(.!=""))), failed:($failed|split(" ")|map(select(.!=""))),
-          not_applicable:($na|split(" ")|map(select(.!="")))}' > "$json"
-} 2>&1 | tee -a "$log"
-[ "$(jq -r '.ok' "$json" 2>/dev/null)" = true ]
+# La boucle du gauntlet (gauntlet/lib.sh) : temps par check, saut des coûteux après un rapide en échec,
+# last_<profil>.{log,json} dans .gauntlet/ du fix. conventions ajoute ses check@package à RUN_NA.
+# shellcheck disable=SC2086
+RUN_OUT="$FIX_OUT" RUN_KIND=fix RUN_NAME="$FIX_NAME" \
+RUN_HEAD="$(printf 'fix_gauntlet %s — fix %s — %s' "$target" "$FIX_NAME" "$(date '+%Y-%m-%d %H:%M:%S')")" \
+  run_checks "$target" $checks

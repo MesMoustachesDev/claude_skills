@@ -79,13 +79,13 @@ check_test_freeze_check() {
   changes="$(printf '%s' "$changes" | grep -v '^$')"; untracked="$(printf '%s' "$untracked" | grep -v '^$')"
   # Probes left behind: red in every mode, and named as such (not « test/ a changé »).
   local probes
-  probes="$({ printf '%s\n' "$changes" | awk -F'\t' '{ print $NF }'; printf '%s\n' "$untracked"; } | grep -E '(^|/)zz_probe_[^/]*$' | sort -u)"
+  probes="$({ printf '%s\n' "$changes" | awk -F'\t' '{ print $NF }'; printf '%s\n' "$untracked"; } | find_probes | sort -u)"
   if [ -n "$probes" ]; then
     printf '%s\n' "$probes" | sed 's/^/  probe /'
     ko "probe(s) zz_probe_* oublié(s) : efface-les (rm), ils ne font pas partie de la suite"
     rc=1
-    changes="$(printf '%s\n' "$changes" | grep -vE '(^|/)zz_probe_[^/]*$' | grep -v '^$')"
-    untracked="$(printf '%s\n' "$untracked" | grep -vE '(^|/)zz_probe_[^/]*$' | grep -v '^$')"
+    changes="$(printf '%s\n' "$changes" | grep -vE "$PROBE_ERE" | grep -v '^$')"
+    untracked="$(printf '%s\n' "$untracked" | grep -vE "$PROBE_ERE" | grep -v '^$')"
   fi
   # Hugo's additions (pipeline.json → hardening.tests_added, written by check_tests_added) are allowed after
   # the freeze, as long as they are new files: an untracked or added file only, never a modification.
@@ -135,7 +135,7 @@ check_tests_added() {
     done
   done
   # Un probe (zz_probe_*) n'est pas un test de Hugo : test_freeze_check le signale, il ne s'enregistre pas.
-  json="$(printf '%s' "$added" | grep -v '^$' | grep -vE '(^|/)zz_probe_[^/]*$' | pkg_test_paths_to_rel | sort -u | jq -R . | jq -cs .)"
+  json="$(printf '%s' "$added" | grep -v '^$' | grep -vE "$PROBE_ERE" | pkg_test_paths_to_rel | sort -u | jq -R . | jq -cs .)"
   (cd "$PROJECT_ROOT" && bash "$GAUNTLET_ROOT/../pipeline.sh" set "$FEATURE" hardening.tests_added "$json" >/dev/null) \
     || { ko "hardening.tests_added non enregistré ($json)"; return 1; }
   info "hardening.tests_added : $(jq -r 'length' <<<"$json") fichier(s) ajouté(s) depuis le gel $sha"

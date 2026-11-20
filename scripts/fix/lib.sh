@@ -27,6 +27,10 @@ repro_get() { [ -f "$REPRO" ] && jq -r "$1 // empty" "$REPRO"; }
 # celui de repro.json (.package), sinon celui qui contient le chemin jugé (le reproducer écrit ses tests et
 # branche son runner avant d'écrire repro.json). Langages de ce checkout, comme le gauntlet.
 FIX_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Les helpers git (diff_names, untracked) et PROBE_ERE sont ceux du gauntlet. fix_gauntlet.sh et les hooks l'ont
+# déjà sourcé ; fix.py, qui ne source que ce fichier, le reçoit ici.
+# shellcheck source=../gauntlet/lib.sh
+declare -F diff_names >/dev/null || source "$FIX_SCRIPTS/gauntlet/lib.sh"
 export CLAUDE_STACKS_DIR="${CLAUDE_STACKS_DIR:-$(cd "$FIX_SCRIPTS/../stacks" 2>/dev/null && pwd)}"
 FIX_STACK_PKG="-"; FIX_STACK=""; FIX_STACK_TEST_GLOBS=""; FIX_STACK_MANIFESTS=""; FIX_STACK_EXTS=""
 # fix_stack_load <chemin relatif> — FIX_STACK (langage), FIX_STACK_TEST_GLOBS (relatifs à la racine),
@@ -73,7 +77,7 @@ is_test_path() { # is_test_path <chemin relatif>
 # Probe (ADR 0001) : copie temporaire d'un test pour débugger, `zz_probe_*` dans un chemin de test. Ouvert à
 # l'implementer, jamais gelé ; le check no_probes de fix_gauntlet.sh rougit s'il en reste un.
 is_probe_path() { # is_probe_path <chemin relatif>
-  case "${1##*/}" in zz_probe_*) is_test_path "$1" ;; *) return 1 ;; esac
+  [[ "$1" =~ $PROBE_ERE ]] && is_test_path "$1"
 }
 
 # Manifestes que le reproducer peut toucher pour brancher un runner de test absent : package.json et
@@ -93,25 +97,10 @@ manifest_label() {
 }
 
 # changed_since <sha> — fichiers modifiés, ajoutés, supprimés ou non suivis depuis <sha>, relatifs à la racine.
-# Descend dans les sous-modules : un sous-module changé (flutter_app/dskit) donne ses fichiers, préfixés de
-# son chemin, pas un seul chemin opaque que is_test_path ne sait pas classer.
+# Les helpers du gauntlet (diff_names, untracked) : un sous-module donne ses fichiers, préfixés de son chemin,
+# jamais le chemin opaque du gitlink, que is_test_path ne saurait pas classer.
 changed_since() {
-  local f
-  { git -C "$PROJECT_ROOT" diff --name-only "$1" 2>/dev/null
-    git -C "$PROJECT_ROOT" ls-files --others --exclude-standard 2>/dev/null; } | sort -u \
-  | while IFS= read -r f; do
-      if [ -e "$PROJECT_ROOT/$f/.git" ]; then submodule_changed_since "$1" "$f"; else printf '%s\n' "$f"; fi
-    done | sort -u
-}
-
-# submodule_changed_since <sha> <chemin> — fichiers du sous-module changés depuis le commit qu'il pointait à
-# <sha>, préfixés de <chemin>. Sous-module absent à <sha> ou commit introuvable : le chemin seul.
-submodule_changed_since() {
-  local sub="$PROJECT_ROOT/$2" old
-  old="$(git -C "$PROJECT_ROOT" ls-tree "$1" -- "$2" 2>/dev/null | awk '$2=="commit"{print $3}')"
-  if [ -z "$old" ] || ! git -C "$sub" cat-file -e "$old^{commit}" 2>/dev/null; then printf '%s\n' "$2"; return; fi
-  { git -C "$sub" diff --name-only "$old" 2>/dev/null
-    git -C "$sub" ls-files --others --exclude-standard 2>/dev/null; } | sed "s#^#$2/#"
+  { diff_names "$1" . 2>/dev/null; untracked . 2>/dev/null; } | sed '/^$/d' | sort -u
 }
 
 DEBUG_MARKER='[DEBUG_ISSUE]'

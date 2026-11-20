@@ -147,6 +147,11 @@ printf 'package com.x.login.data\n\nimport com.x.login.domain.LoginRepository\n\
 run_c no_stubs login; expect_rc 0 "no_stubs : un commentaire // TODO n'est pas un stub"
 run_c stub_check login; expect_rc 1 "stub_check : une fonction implémentée avant les tests bloque"; expect_out "fun login" "la fonction est nommée"
 reset
+echo "no_temp_markers — un log [DEBUG_ISSUE] oublié (le /fix le cherche, la feature aussi)"
+run_c no_temp_markers login; expect_rc 0 "no_temp_markers : rien à retirer"
+printf 'package com.x.login.ui\n\nimport android.util.Log\n\nfun LoginScreen() {\n    Log.d("x", "[DEBUG_ISSUE] title")\n}\n' > "$P/$K/ui/LoginScreen.kt"
+run_c no_temp_markers login; expect_rc 1 "no_temp_markers : un log [DEBUG_ISSUE] bloque"; expect_out "LoginScreen.kt:6" "la ligne est nommée"
+reset
 echo "spec_lint — symboles et testTags Kotlin"
 S="$TMP_ROOT/speclint"; mkdir -p "$S/feat/src/main/java/x/domain" "$S/ui/src/main/java/x/ui"
 printf 'package x.domain\n\ninterface OpenSettingsUseCase {\n    operator fun invoke(): Result<Unit>\n}\n' > "$S/feat/src/main/java/x/domain/OpenSettingsUseCase.kt"

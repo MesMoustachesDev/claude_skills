@@ -102,6 +102,12 @@ sed -i.bak 's/^```ini$/```ini\nlint_cmd = echo LINT_DU_LANGAGE/' "$R/.claude/pip
 OUT="$(cd "$R" && bash "$FIX_G" lint crash 2>&1)"; RC=$?
 expect_rc 0 "lint : sans lint_cmd dans repro.json, la commande du langage tourne"
 expect_out "lint du langage : echo LINT_DU_LANGAGE" "la commande du langage est nommée"
+# La boucle est celle du gauntlet (run_checks) : en-tête du fix, temps par check, JSON à la clé fix.
+expect_out "fix_gauntlet lint — fix crash —" "run_checks : première ligne, l'en-tête du fix"
+expect_out "[OK]   lint (" "run_checks : le temps du check est affiché"
+OUT="$(jq -c '{profile, fix, ok, seconds: (.seconds | keys)}' "$R/.claude/fixes/crash/.gauntlet/last_lint.json")"
+expect_out '{"profile":"lint","fix":"crash","ok":true,"seconds":["lint"]}' "last_lint.json : clé fix, temps par check"
+expect_file_has "$R/.claude/fixes/crash/.gauntlet/last_lint.log" "fix_gauntlet lint — fix crash" "le log est dans .gauntlet/ du fix"
 mv "$R/.claude/pipeline/feature_pipeline.md" "$R/.claude/pipeline/feature_pipeline.md.off"
 repro "$F"
 OUT="$(cd "$R" && bash "$FIX_G" lint crash 2>&1)"; RC=$?

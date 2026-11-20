@@ -2,7 +2,8 @@
 
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-10
 (trous du gauntlet, plus bas), le 2026-11-17 (checks d'avertissement, plus bas), le 2026-11-19 (verrou de l'état)
-et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état)
+et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état,
+puis trous communs à `/feature` et `/fix`)
 Où elle vit : `scripts/gauntlet.sh` et `scripts/gauntlet/` (profils, checks) · `hooks/pipeline-gate.sh`
 (gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, sous le verrou de
 `scripts/statefile.py`, comme `review.py`, `fix/steps.py` et `learn.py` ; les deux gates par `hook-verdict`,
@@ -105,3 +106,24 @@ un `jq … > fix.json`, et le specifier comme le reproducer avaient le fichier d
 et `.claude/fixes/<nom>/fix.json`, en nommant le script à utiliser ; le refus va au journal du run (ADR 0019).
 Les zones du specifier et du reproducer excluent ces fichiers. Les scripts écrivent sans passer par un outil :
 le hook ne les voit pas. Une écriture qu'aucune commande ne sait faire se dit à Thibault : on ajoute la commande.
+
+## Amendement du 2026-11-20 : les trous communs à `/feature` et `/fix`
+
+Le gauntlet de `/feature` et celui de `/fix` avaient chacun leur copie de ce qui juge pareil, et chaque copie
+avait ses trous :
+
+- la feature ne cherchait pas les logs `[DEBUG_ISSUE]` (seul `no_debug_markers` du fix le faisait) :
+  `no_temp_markers` (Flutter et Android) les refuse désormais, comme les marqueurs `TEMP` et les `print` ;
+- la boucle de `fix_gauntlet.sh` recopiait `run_checks` sans le temps par check ni le saut des checks coûteux
+  après un rapide en échec : `fix_gauntlet.sh` appelle `run_checks` de `scripts/gauntlet/lib.sh`, qui prend son
+  en-tête de l'appelant (`RUN_OUT`, `RUN_HEAD`, `RUN_KIND`, `RUN_NAME`) ; le JSON du fix gagne `seconds` et
+  `skipped`, ses non applicables `check@package` passent par `RUN_NA`. Aucun check du fix n'est dans
+  `EXPENSIVE_CHECKS` aujourd'hui : le saut ne jouera que pour celui qu'on y mettra ;
+- « fichiers changés depuis un SHA » avait deux versions qui ne descendaient pas pareil dans les sous-modules :
+  `changed_since` de `fix/lib.sh` s'appuie sur `diff_names` et `untracked` du gauntlet. Un sous-module ajouté
+  après le SHA donne désormais ses fichiers, et non plus le seul chemin opaque du gitlink ;
+- `server_fetch_redirect` était écrit deux fois autour de `fetch_redirect.py` : `fetch_redirect_on <fichiers>`
+  (`scripts/gauntlet/lib.sh`), chaque gauntlet ne choisissant que ses fichiers.
+
+Un check qui juge la même chose pour `/feature` et `/fix` vit une fois, dans `scripts/gauntlet/` ; chaque
+pipeline ne garde que ce qui lui est propre (son périmètre, ses fichiers, son en-tête).

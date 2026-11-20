@@ -100,9 +100,10 @@ check_no_temp_markers() {
   local dirs="$PKG_DIR/lib"; [ -d "$PKG_DIR/test" ] && dirs="$dirs $PKG_DIR/test"
   local hits
   # shellcheck disable=SC2086
-  hits="$(grep -rnE --include='*.dart' 'TEMP VISUAL TEST|TEMP PIPELINE|(^|[^a-zA-Z_])print\(' $dirs 2>/dev/null | sed "s#^$PKG_DIR/##" | filter_scope_lines "$PKG_REL/")"
+  # [DEBUG_ISSUE] : log de debug (règle debug_issue, /fix → no_debug_markers), à retirer avant de livrer.
+  hits="$(grep -rnE --include='*.dart' 'TEMP VISUAL TEST|TEMP PIPELINE|\[DEBUG_ISSUE\]|(^|[^a-zA-Z_])print\(' $dirs 2>/dev/null | sed "s#^$PKG_DIR/##" | filter_scope_lines "$PKG_REL/")"
   [ -z "$hits" ] && return 0
-  printf '%s\n' "$hits"; printf '\nmarqueurs temporaires ou print() à retirer\n'
+  printf '%s\n' "$hits"; printf '\nmarqueurs temporaires, logs [DEBUG_ISSUE] ou print() à retirer\n'
   return 1
 }
 
