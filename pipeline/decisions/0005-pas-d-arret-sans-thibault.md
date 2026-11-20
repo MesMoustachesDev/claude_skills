@@ -1,12 +1,12 @@
 # 0005 — Le pipeline ne s'arrête que pour attendre Thibault
 
-Statut : acceptée (2026-11-05), amendée le 2026-11-05 (rapport d'agent), amendée le 2026-11-05 (attente bloquante, /fix), amendée le 2026-11-06 (watchdog de /fix), amendée le 2026-11-13 (prompt court, période), amendée le 2026-11-19 (`say` devient `ask`), amendée le 2026-11-19 (`after` de /fix en Python), amendée le 2026-11-20 (consignes communes dans `pipeline/conduite.md`), amendée le 2026-11-20 (précisions étendues aux deux)
-Où elle vit : `scripts/pipeline.sh watchdog` (verdict, `pipeline/pipeline.py` → `watchdog_verdict`) ·
+Statut : acceptée (2026-11-05), amendée le 2026-11-05 (rapport d'agent), amendée le 2026-11-05 (attente bloquante, /fix), amendée le 2026-11-06 (watchdog de /fix), amendée le 2026-11-13 (prompt court, période), amendée le 2026-11-19 (`say` devient `ask`), amendée le 2026-11-19 (`after` de /fix en Python), amendée le 2026-11-20 (consignes communes dans `pipeline/conduite.md`), amendée le 2026-11-20 (précisions étendues aux deux), amendée le 2026-11-20 (un seul watchdog)
+Où elle vit : `scripts/pipeline.sh watchdog` (verdict et notification de /feature et /fix, `pipeline/pipeline.py` → `watchdog_verdict`, `watchdog_report`) ·
 `scripts/watchdog.sh` (veille hors session, LaunchAgent `com.claude.feature-watchdog`) ·
 `pipeline/feature/steps/00_preconditions.md` (« Watchdog » : `CronCreate`, `register`) ·
 `pipeline/conduite.md`, lu par `commands/feature.md` et `commands/fix.md` (« Un tour ne finit que sur une question… », « Au rapport d'un agent », « Watchdog ») ·
 `scripts/fix/fix.py after` (alias `fix_gauntlet.sh after`) · `pipeline.py` → `wait_hooks`, `wait_agents` · `scripts/fix_gauntlet.sh watchdog`
-(`scripts/fix/watchdog.py`, étape et attente : `scripts/fix/steps.py`) · `pipeline/fix/steps/0_preconditions.md` (« Watchdog ») · `feature_pipeline.md` →
+(`scripts/fix/watchdog.py` : l'appel et les libellés du fix ; étape et attente : `scripts/fix/steps.py`) · `pipeline/fix/steps/0_preconditions.md` (« Watchdog ») · `feature_pipeline.md` →
 `watchdog.minutes`, `watchdog.renotify_minutes`
 
 ## Contexte
@@ -91,6 +91,15 @@ personne ne l'a vu.
   deux. « Ne lis pas l'étape et ne rejoue pas le gate avant la commande d'attente : deux gauntlets dans le
   même worktree » (venue de /fix) et « le rapport d'un agent veut dire l'attente puis l'étape suivante, même
   s'il ajoute *may notify more than once* » (venue de /feature).
+- Amendement 9 (2026-11-20, Thibault) : **un seul watchdog**. Le verdict et la notification de `/fix`
+  (`scripts/fix/watchdog.py`) étaient une copie de ceux de `/feature`, et les deux divergeaient déjà.
+  `pipeline.py` → `watchdog_verdict(run, step_fn, label)` et `watchdog_report` servent les deux ;
+  `fix/watchdog.py` n'en garde que l'appel, avec l'étape de `fix/steps.py` et ses libellés (`FIX_WATCH` :
+  « /fix … bloqué », « le dev décide », « reprendre /fix … à l'étape … »), ceux de /feature restant
+  `FEATURE_WATCH`. La règle d'arrêt est la même ; une seule différence de fond est tranchée : quand
+  `waiting_at` est absent ou illisible, l'attente compte depuis la dernière activité (le fix le faisait,
+  la feature comptait depuis 1970 et alertait aussitôt) — les deux protègent maintenant. `watchdog.sh`
+  reste l'aiguilleur qui appelle l'un ou l'autre.
 
 ## Conséquences
 

@@ -870,19 +870,27 @@ def time_now():
     return datetime.datetime.now().timestamp()
 
 
-def watchdog_verdict(c):
-    """Verdict déterministe : done | working | waiting_thibault | stalled | idle.
+# Ce qui diffère entre le watchdog de /feature et celui de /fix : des libellés, rien de la règle d'arrêt.
+# action : formatée avec name, step, title.
+FEATURE_WATCH = {"kind": "feature", "cmd": "/feature", "state": "pipeline.json", "failed": "Thibault décide",
+                 "blocked": "bloquée", "action": "relancer la boucle : pipeline.sh next {name}"}
+
+
+def watchdog_verdict(c, step_fn, label):
+    """Verdict déterministe : done | working | waiting_thibault | stalled | idle, pour /feature comme pour /fix
+    (ADR 0005). c : un Ctx (name, dir, path, root, p, cfg) ; step_fn() : l'étape suivante ({key, step, title,
+    status}) ; label : FEATURE_WATCH, ou celui de fix/watchdog.py.
     Rien ne tourne (ni hook de gate, ni gauntlet, ni sous-agent) et aucune question n'attend Thibault depuis
     plus de watchdog.minutes → stalled : la suite ne dépend pas de lui, l'orchestrateur la relance."""
     minutes = int(c.cfg("watchdog.minutes", "20") or 20)
     t = time_now()
-    n = next_step(c.p)
-    v = {"feature": c.name, "minutes": minutes, "step": n["step"], "title": n["title"], "now": _iso(t)}
+    n = step_fn()
+    v = {label["kind"]: c.name, "minutes": minutes, "step": n["step"], "title": n["title"], "now": _iso(t)}
     if n["key"] in ("done", "split"):
         return {**v, "verdict": "done", "detail": n["title"]}
     gdir = os.path.join(c.dir, ".gauntlet")
     # Dernière activité : écritures du pipeline, du gauntlet, des sous-agents des sessions de ce worktree.
-    events = [(_mtime(c.path), "pipeline.json écrit")]
+    events = [(_mtime(c.path), f"{label['state']} écrit")]
     for d, _, files in os.walk(c.dir):
         if "/history" in d:
             continue
@@ -912,11 +920,11 @@ def watchdog_verdict(c):
     if waiting or perm or n["status"] == "FAILED":
         since = _parse_at(c.p.get("waiting_at")) if waiting else (min(x.get("at", 0) for x in perm) / 1000 if perm else last_ts)
         detail = waiting or (f"la session attend : {perm[0].get('waitingOn') or 'une réponse'}" if perm
-                             else f"étape {n['step']} FAILED : Thibault décide")
-        wm = int((t - since) / 60)
+                             else f"étape {n['step']} FAILED : {label['failed']}")
+        # waiting_at illisible ou absent (0) : on compte depuis la dernière activité, pas depuis 1970.
+        wm = int((t - (since or last_ts)) / 60)
         return {**v, "verdict": "waiting_thibault", "waiting_minutes": wm, "alert": wm >= minutes, "detail": detail}
     if idle_min >= minutes:
-        st = (c.p.get("stages") or {}).get(n["key"]) if n["key"] else None
         gate = ""
         lasts = sorted(((_mtime(os.path.join(gdir, f)), f) for f in (os.listdir(gdir) if os.path.isdir(gdir) else [])
                         if f.startswith("last_") and f.endswith(".json")), reverse=True)
@@ -929,15 +937,14 @@ def watchdog_verdict(c):
         detail = (f"rien ne tourne depuis {_iso(last_ts)} ({last_what}) et aucune question n'attend Thibault ; "
                   f"étape suivante {n['step']} — {n['title']} non lancée" + gate)
         return {**v, "verdict": "stalled", "alert": True, "detail": detail,
-                "action": f"relancer la boucle : pipeline.sh next {c.name}"}
+                "action": label["action"].format(name=c.name, step=n["step"], title=n["title"])}
     return {**v, "verdict": "idle", "detail": f"calme depuis {idle_min} min (seuil {minutes})"}
 
 
-def cmd_watchdog(c, args):
-    """watchdog <nom> [--json] [--notify] : verdict (voir watchdog_verdict). --notify : notification macOS
-    (notify.sh) si alerte, au plus une fois par verdict et par watchdog.renotify_minutes ; l'état de
-    l'envoi vit dans .watchdog.json, pas dans pipeline.json (le scan tourne hors de la session)."""
-    v = watchdog_verdict(c)
+def watchdog_report(c, v, label, args):
+    """[--json] [--notify] sur un verdict de watchdog_verdict. --notify : notification macOS (notify.sh) si
+    alerte, au plus une fois par verdict et par watchdog.renotify_minutes ; l'état de l'envoi vit dans
+    .watchdog.json, pas dans l'état du run (le scan tourne hors de la session)."""
     if "--notify" in args and v.get("alert"):
         state_f = os.path.join(c.dir, ".watchdog.json")
         try:
@@ -948,10 +955,9 @@ def cmd_watchdog(c, args):
         # Hors session, un blocage n'est signalé qu'après deux délais : la session vivante a eu le temps de se relancer.
         late_enough = v["verdict"] != "stalled" or v["idle_minutes"] >= 2 * v["minutes"]
         if late_enough and (last.get("verdict") != v["verdict"] or time_now() - last.get("ts", 0) >= renotify):
-            msg = f"{v['detail']}"
-            title = f"/feature {c.name} — " + ("attend ta réponse" if v["verdict"] == "waiting_thibault" else "bloquée")
+            title = f"{label['cmd']} {c.name} — " + ("attend ta réponse" if v["verdict"] == "waiting_thibault" else label["blocked"])
             subprocess.run(["bash", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notify.sh"),
-                            "--needs-you", title, msg], check=False)
+                            "--needs-you", title, v["detail"]], check=False)
             with open(state_f, "w") as fh:
                 json.dump({"verdict": v["verdict"], "ts": time_now()}, fh)
             v["notified"] = True
@@ -966,6 +972,11 @@ def cmd_watchdog(c, args):
         print(f"à faire   : {v['action']}")
     if v.get("notified"):
         print("notifié   : oui (notify.sh)")
+
+
+def cmd_watchdog(c, args):
+    """watchdog <nom> [--json] [--notify] : verdict de la feature (voir watchdog_verdict, watchdog_report)."""
+    watchdog_report(c, watchdog_verdict(c, lambda: next_step(c.p), FEATURE_WATCH), FEATURE_WATCH, args)
 
 
 def cmd_after_architect(c, args):

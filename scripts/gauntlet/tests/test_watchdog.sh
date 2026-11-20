@@ -56,6 +56,11 @@ run_p watchdog demo --json
 expect_out '"verdict": "waiting_thibault"' "question en attente : waiting_thibault"
 expect_out '"alert": true' "attente de plus de 20 min : alerte"
 expect_out "Valide les tests" "ce qu'on attend de lui est repris"
+echo "contrôle — waiting_at illisible : l'attente compte depuis la dernière activité, pas depuis 1970"
+jq '.waiting_at = "pas une date"' "$F/pipeline.json" > "$F/p.tmp" && mv "$F/p.tmp" "$F/pipeline.json"
+old 660 "$F/pipeline.json"
+run_p watchdog demo --json
+expect_out '"waiting_minutes": 66' "attente comptée depuis pipeline.json écrit (11 h)"
 run_p gate demo tests
 run_p watchdog demo --json
 expect_no_out "waiting_thibault" "gate posé : la question n'attend plus"
