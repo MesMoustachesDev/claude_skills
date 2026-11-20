@@ -90,8 +90,11 @@ décide, `FAILED`, fin de tour, au rapport d'un agent, messages au dev, question
 d'abord). Ici, celles propres à `/fix`.
 
 - **Contexte vierge, passé par fichiers.** Tu donnes des chemins et des faits, pas ton historique.
-  Exception voulue : Bastien et Fanny sont **repris** par `SendMessage` pour l'arbitrage
-  et les boucles — leur contexte vaut cher, ne le jette pas en relançant un agent neuf.
+  Exception voulue : Fanny est **reprise** par `SendMessage` pour l'arbitrage et les boucles ; Bastien
+  l'est pendant la reproduction (réponse du dev, plan à revoir) et l'arbitrage, où son diagnostic sert.
+  **Dans la boucle de revue** (`to_verify` `owner: "reproducer"`, second passage pour `missing_tests`,
+  renvoi après la correction), c'est un **Bastien neuf** (ADR 0021) : `Racine : <worktree>`, nom,
+  dossier du fix, `repro.json`, `diagnosis.md`, les tests gelés concernés et la seule demande.
 - **Tu ne lis pas de code.** Une question sur le code part à Bastien, Fanny ou Victor, avec le chemin et
   ce que tu cherches ; il te rend un fait. Le hook `orchestrator-reads.sh` (ADR 0020) refuse pendant un
   /fix `Read`, `Grep`, `Glob`, `cat`, `sed`, `grep`, `ls`… sur `lib/`, `test/` et les sources du langage.

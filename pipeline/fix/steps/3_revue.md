@@ -42,11 +42,11 @@ vert : boucle comme ci-dessous.
 - `plan_respected` ≠ `yes` sans critique `fix: plan` (Victor l'a jugé acceptable) : tu le
   signales au dev dans l'evidence, avec les fichiers hors plan du rapport.
 - `missing_tests` de Victor : **ne relance personne**. Ils vont dans l'evidence ; le dev décidera
-  s'ils méritent un second passage de Bastien.
+  s'ils méritent un second passage de Bastien (un Bastien neuf, ADR 0021).
 - `to_verify` de Victor (ADR 0002 : ce qu'il soupçonne sans l'avoir prouvé en lisant ou en rejouant un test
   existant ; il n'écrit pas de probe) : `review_verdict` reste rouge tant qu'une entrée n'a pas d'`outcome`.
   `owner: "implementer"` → `SendMessage` à Fanny avec les critiques (`claim`, `how`) : elle la prouve par un
-  probe `zz_probe_*` et la corrige, ou l'écarte. `owner: "reproducer"` → `SendMessage` à Bastien : prouvée,
+  probe `zz_probe_*` et la corrige, ou l'écarte. `owner: "reproducer"` → un Bastien neuf (`fix.md`, « Contexte vierge » ; ADR 0021), avec l'entrée et `claim`, `how` : prouvée,
   il écrit le vrai test, tu re-gèles (`cause` selon la liste de `fix.md`, « Re-gel ») et Fanny reprend ; écartée, rien ne
   bouge. Au rapport, note sur l'entrée de `review.json` `outcome: "proved"|"dismissed"` et `note` (la preuve
   en une ligne), puis rejoue `python3 ~/.claude/scripts/fix/fix.py review-pass <nom>`. Tout écarté et aucune
