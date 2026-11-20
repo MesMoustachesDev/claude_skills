@@ -1168,8 +1168,17 @@ def commit(c, files, message, allow_empty=False):
         by_repo.setdefault((top, pre), []).append(f[len(pre):])
     if not by_repo:
         by_repo[(c.root, "")] = []
+    # Un fichier dans un submodule déplace son pointeur : le parent commite ce pointeur, sinon le gel
+    # (freeze_sha du parent) ne fige pas le test et le contrôle de gel le voit modifié (learn
+    # submodule_pointer_missed_at_freeze, retro 2026-W47). Submodules d'abord, parent en dernier.
+    subs = [pre.rstrip("/") for (_, pre) in by_repo if pre]
+    if subs:
+        by_repo.setdefault(next((k for k in by_repo if not k[1]), (c.root, "")), [])
+        by_repo = dict(sorted(by_repo.items(), key=lambda kv: not kv[0][1]))
     shas = []
-    for (top, _), fs in by_repo.items():
+    for (top, pre), fs in by_repo.items():
+        if not pre:
+            fs = fs + subs
         # Un fichier absent du disque et de l'index a déjà sa suppression indexée (git rm) : `git add` refuserait
         # le chemin (« pathspec did not match »), et le commit l'emporte sans lui.
         indexed = set(git("ls-files", "--cached", "--", *fs, cwd=top).splitlines()) if fs else set()
