@@ -75,6 +75,17 @@ la ligne le dit : **/feature :** … **/fix :** ….
   Le message au-dessus peut porter le détail long (l'extrait, 3 à 8 lignes, lien
   cliquable) ; la question ne s'y réfère pas (« voir ci-dessus »). Relue seule, elle doit
   permettre de répondre sans cocher « Recommandé » au hasard.
+- **Groupe tes appels, pas le dialogue.** 63 % des tours n'appellent qu'un outil. Ce qui se groupe, ce
+  sont tes appels ; le dialogue avec le dev n'est pas réduit autrement, c'est son temps.
+  - **Les appels indépendants partent dans le même message** : lectures, `git diff` et `git status`, les
+    deux moitiés d'une étape, `ask` puis son `AskUserQuestion` (dans cet ordre). Un appel qui lit le
+    résultat d'un autre l'attend : `after`, `next` ou `join` d'abord, l'étape ensuite (« Au rapport d'un
+    agent »).
+  - **Les outils différés se chargent en un seul `ToolSearch`, au départ** (session ou reprise) : tous
+    ceux dont le pipeline aura besoin, `select:CronCreate,CronDelete,CronList,PushNotification,SendMessage,mcp__ccd_host__open_in_editor`.
+    Jamais un `ToolSearch` par outil.
+  - **Les questions d'un même arrêt partent dans un seul `AskUserQuestion`**, 4 au plus ; s'il en reste,
+    un appel de plus. Le cadrage (**/feature :** 0b) reste une discussion en texte, une question à la fois.
 - **Le rapport d'abord.** Tout point d'étape, prévu ou hors plan, commence par le rapport, cité par un
   lien cliquable vers `report.html`, avant le texte et la question : **/feature :** `gauntlet.sh report
   <nom> <étape>` ; **/fix :** `fix_gauntlet.sh report <nom> <étape>`. Il est régénéré à chaque arrêt,
