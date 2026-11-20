@@ -39,8 +39,8 @@ Au retour de chaque moitié (et d'Ivan complet) :
   question : « je modifie mon contrat » (« Réédition plus tard » de 1e) / l'option d'Ivan / l'autre. Puis
   `SendMessage` à la moitié concernée avec la décision ; si le contrat a changé, l'autre moitié repasse
   son gate (`gauntlet.sh green_<couche> <nom>`) avant `join`.
-- Le rapport liste des « tests suspects » alors que le gate est vert → ajoute-les à
-  `pipeline.json → suspect_tests` (`{file, line, why, by: "Ivan (data)" | "Ivan (présentation)"}`) : la
+- Le rapport liste des « tests suspects » alors que le gate est vert → un appel par test,
+  `pipeline.sh suspect <nom> <fichier> <ligne> "<pourquoi>" --by data|presentation` (→ `suspect_tests`) : la
   visite guidée (8b) les montre à l'étape du fichier concerné ; ne bloque pas.
 
 Les **relances suivantes** — critiques de Romain (6), retours de la visite (8b), défauts de Quentin (8) — vont

@@ -83,11 +83,12 @@ contrats de Thibault, puis la spec, détaillent le *comment*.
    `pipeline.sh gate <nom> cadrage size=<S|M|L> package=<chemin>`, `pipeline.sh pass <nom> cadrage`. Le package et les dépendances validés iront en §9 au statut
    `validée` : ils ne se reposent plus.
 7. **En L : découpage, puis arrêt.** Le découpage proposé se valide comme le reste du cadrage
-   (texte libre pour le corriger, relance de Sophie). Validé → `pipeline.json → split` (`[{name,
-   package, size, depends_on}]`) ; Sophie écrit pour chacune `.claude/features/<nom>/split/<sous>.md`
-   (l'extrait du cadrage qui la concerne). **La feature devient un epic** : chaque entrée de `split`
-   porte aussi `mode`, `deliverable` (ce que l'utilisateur voit si elle est mergée seule), `status:
-   "prévu"`, `ticket: null`, `branch: null`, `mr: null`, et la suite — tickets dans le tracker, tableau
+   (texte libre pour le corriger, relance de Sophie). Validé → une entrée par sous-feature, dans l'ordre
+   de dépendance : `pipeline.sh split <nom> add '{"name", "package", "mode", "size", "depends_on", "deliverable",
+   "tool"}'` (`deliverable` : ce que l'utilisateur voit si elle est mergée seule ; le script pose `status: "prévu"`,
+   `ticket`, `branch`, `mr` et `session` à `null`, et refuse une dépendance qu'il ne connaît pas encore) ; Sophie
+   écrit pour chacune `.claude/features/<nom>/split/<sous>.md` (l'extrait du cadrage qui la concerne). **La feature
+   devient un epic** : la suite — tickets dans le tracker, tableau
    de bord, statuts — est celle de `/epic` (`~/.claude/commands/epic.md`, « nouvel epic », points 4
    à 7, plan `.claude/plans/<nom>.md` compris) : enchaîne-la sans repasser par la discussion, elle a eu lieu. Pas de spec, pas de worktree
    de plus. L'epic lance chaque sous-feature dans sa propre session, dans l'ordre de dépendance

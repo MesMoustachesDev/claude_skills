@@ -33,8 +33,16 @@ sous-feature à son epic. `/epic` ajoute les tickets, le statut réel et la proc
 Chaque entrée de `split` : `{name, package, mode, size, depends_on, deliverable, tool, session,
 status, ticket, branch, mr}` — `tool` ∈ `feature | fix` (le pipeline qui porte le morceau),
 `session` = l'id `local_…` de la session lancée (`null` tant qu'elle ne l'est pas), `status` ∈ `prévu | en cours | MR ouverte | mergé | abandonné` (statuts communs de
-`tracker.md`). Écriture **par `pipeline.sh set`** uniquement (`pipeline.sh set <nom> split '<json>'`,
-`pipeline.sh set <nom> pending_writes '<json>'`), jamais à la main.
+`tracker.md`). Écriture **par `pipeline.sh split`**, entrée par entrée, jamais à la main ni en réécrivant
+tout le découpage (le script valide chaque valeur et refuse le reste) :
+- `pipeline.sh split <nom> add '{"name", "package", "mode", "size", "depends_on", "deliverable", "tool"}'` : une
+  sous-feature, dans l'ordre de dépendance (`status: "prévu"`, le reste à `null`) ;
+- `pipeline.sh split <nom> status <n|sous> <statut> [--session <local_…>] [--branch <b>] [--mr <url>]
+  [--reason "…"]` (`--reason` obligatoire pour `abandonné`) ;
+- `pipeline.sh split <nom> ticket <n|sous> '<référence stockée>'` ; `pipeline.sh split <nom> depends <n|sous>
+  '<json>'` (refuse un cycle).
+
+L'epic lui-même : `pipeline.sh issue <nom> '<json>'`, `pipeline.sh set <nom> pending_writes '<json>'`.
 
 ## Références
 
@@ -45,7 +53,7 @@ status, ticket, branch, mr}` — `tool` ∈ `feature | fix` (le pipeline qui por
 | Préconditions, worktree, graphe | `~/.claude/pipeline/feature/steps/00_preconditions.md` |
 | Discussion et cadrage | `~/.claude/pipeline/feature/steps/0b_cadrage.md` |
 | Gabarits | `~/.claude/pipeline/feature/gabarits.md` |
-| État | `~/.claude/scripts/pipeline.sh` (`next`, `status`, `set`, `size`, `gate`, `pass`) |
+| État | `~/.claude/scripts/pipeline.sh` (`next`, `status`, `split`, `issue`, `set`, `size`, `gate`, `pass`) |
 
 ## `/epic help`
 
@@ -98,16 +106,17 @@ vu et validé le contenu exact.
      ne se pose pas en question.
 3. **Fin du cadrage** : `0b_cadrage.md` point 6, avec la seule question « C'est bien ça, découpage
    compris ? ». Vérifie avant : pas de cycle dans `depends_on` (sinon, relance Sophie avec le cycle),
-   chaque `depends_on` cite une sous-feature du découpage. Validé → `pipeline.sh set <nom> split
-   '<json>'` (chaque entrée avec `status: "prévu"`, `ticket: null`, `branch: null`, `mr: null`),
+   chaque `depends_on` cite une sous-feature du découpage. Validé → `pipeline.sh split <nom> add '<json>'`
+   par sous-feature, dans l'ordre de dépendance (le script refuse une dépendance inconnue),
    Sophie écrit `split/<sous>.md`, `pipeline.sh gate <nom> cadrage size=L package=<…>`,
    `pipeline.sh pass <nom> cadrage`.
 4. **Tickets** (tracker du projet ≠ `none`) : `issue.md` partie B avec les gabarits **epic** (le
    parent) et **sous-feature** (un par entrée), dans `tickets.md`. Montrés **en un seul lot** : titres,
    corps, labels, et les liens (chaque enfant → l'epic, chaque `depends_on`). Une question, header
-   `Tickets` : « Créer » / « Modifier : … » / « Ne pas créer » (→ `issue.status = "none"`, et l'epic se
+   `Tickets` : « Créer » / « Modifier : … » / « Ne pas créer » (→ `pipeline.sh issue <nom> '{"status":"none"}'`, et l'epic se
    suit en local). Créer : le parent (`create`), puis chaque enfant (`create` + `link`), puis les
-   `depends`. Écris au fil de l'eau `issue` et `split[i].ticket` : un échec en route garde ce qui est
+   `depends`. Écris au fil de l'eau `issue` (`pipeline.sh issue`) et chaque ticket enfant
+   (`pipeline.sh split <nom> ticket <sous> '<json>'`) : un échec en route garde ce qui est
    créé et met le reste dans `pending_writes`.
    Ticket d'epic déjà existant (partie A) : seuls les enfants sont créés, et le parent reçoit la
    checklist (`link`) — mise à jour de sa description montrée dans le même lot.
@@ -181,7 +190,7 @@ le travail que Thibault a confié à l'epic), `context: "fresh"`, `use_worktree:
   `split/<sous>.md`. Plus : « Ne lance aucune autre session ; toute question à Thibault se pose dans
   cette session, ne réponds jamais à sa place. »
 - `background` : l'epic, la décision de découpage, comment ce morceau s'y insère.
-- Juste après : `split[i].session = <id local_…>`, `status = "en cours"` (`pipeline.sh set`), et une
+- Juste après : `pipeline.sh split <nom> status <sous> "en cours" --session <id local_…>`, et une
   étape par session dans la liste de tâches (champ `session`).
 - **Suivi** : la note de fin de tour d'une session est son rapport, pas une preuve. Vérifie (branche,
   PR, CI) avant de passer un morceau à `MR ouverte` ou `mergé`. Une question qu'une session pose à
@@ -192,8 +201,8 @@ le travail que Thibault a confié à l'epic), `context: "fresh"`, `use_worktree:
 
 1. **Statut réel** de chaque sous-feature, sans le tracker : pas de branche `feature/<sous>` (`fix/<sous>` pour un `/fix`) →
    `prévu` ; branche ou `pipeline.json` → `en cours` ; MR ouverte sur la branche → `MR ouverte` ;
-   mergée → `mergé` (commandes : `tracker.md`, « MR et statut réel »). Écris `split[i].status`,
-   `branch`, `mr` par `pipeline.sh set`.
+   mergée → `mergé` (commandes : `tracker.md`, « MR et statut réel »). Écris-le par
+   `pipeline.sh split <nom> status <sous> <statut> [--branch <b>] [--mr <url>]`.
    Reporte-les dans le plan de l'epic, même tour (`→ <branche>`, `[fait]`, `[abandonné]` : « Le plan de
    l'epic »).
 2. **Tracker** (≠ `none`) : `find` de chaque ticket. Pour chaque écart :
@@ -217,17 +226,18 @@ en L : elle s'arrête et renvoie ici).
    elle s'insère dans les dépendances. Redécoupage : les morceaux, et ce que devient le travail déjà
    fait sur sa branche (il reste sur `feature/<sous>`, le premier morceau en part).
 2. Sophie, mode cadrage, avec le cadrage de l'epic, l'extrait existant s'il y en a un et la
-   discussion : elle écrit les nouveaux `split/<sous>.md`. Validé → `split` mis à jour (redécoupage :
-   l'entrée d'origine passe `abandonné` avec la raison « redécoupée en … », sauf si un morceau garde
-   son nom).
+   discussion : elle écrit les nouveaux `split/<sous>.md`. Validé → `pipeline.sh split <nom> add '<json>'` par nouvelle
+   entrée (redécoupage : l'entrée d'origine passe `abandonné` par `split <nom> status <sous> abandonné --reason
+   "redécoupée en …"`, sauf si un morceau garde son nom).
 3. Tickets : comme le point 4 du nouvel epic, pour les seules nouvelles entrées (et la clôture du
    ticket redécoupé, avec un commentaire qui pointe vers les nouveaux).
 
 ## `/epic <nom> drop <sous> "<raison>"`
 
-`split[i].status = "abandonné"` (+ la raison dans `split[i].reason`). Écriture proposée : clôture du
+`pipeline.sh split <nom> status <sous> abandonné --reason "<raison>"`. Écriture proposée : clôture du
 ticket avec la raison en commentaire. Les sous-features dont `depends_on` la cite sont listées :
-Thibault dit pour chacune si la dépendance tombe ou si elle tombe aussi.
+Thibault dit pour chacune si la dépendance tombe (`pipeline.sh split <nom> depends <autre> '<json sans elle>'`)
+ou si elle tombe aussi.
 
 ## `/epic list`
 

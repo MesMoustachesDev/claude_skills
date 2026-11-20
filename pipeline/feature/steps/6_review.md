@@ -17,8 +17,8 @@ reviewer qui trouve des critiques doit pouvoir rendre la main) :
 - vert → `pipeline.sh pass <nom> review`. Montre **tout de suite** au dev chaque entrée de
   `review.json → suggestions` au format de `~/.claude/pipeline/suggestions.md` (problème, pourquoi,
   cause, si on ne fait rien, correctif, pour / contre, effort), puis le choix en `AskUserQuestion`
-  multiSelect décrit dans ce fichier. Note chaque choix dans `pipeline.json → suggestions`
-  (`{"S1": {"decision": "applied|skipped", "note": "<nuance du dev>"}}`), puis
+  multiSelect décrit dans ce fichier. Note chaque choix : `pipeline.sh suggestion <nom> <id> applied|skipped
+  "<nuance du dev>"` (→ `suggestions.<id>`), puis
   `pipeline.sh gate <nom> suggestions` (aussi quand il n'y avait aucune suggestion à montrer). Les retenues repartent à
   Ivan (bloc complet + nuance) puis à Nina, avant Hugo ; les autres vont, avec leur bloc, en
   « Suggestions non appliquées » dans l'evidence. Une suggestion déjà tranchée (même fichier, même
@@ -27,19 +27,18 @@ reviewer qui trouve des critiques doit pouvoir rendre la main) :
   `critical` avec `fix`, plus le contexte habituel), puis le **cleaner**, puis le **reviewer**.
   Code 3 (plafond dépassé) : point imprévu avec la liste des critiques persistantes.
 - `review.json → debt` (problèmes du code préexistant, hors des lignes de la feature) : ajoute
-  chaque entrée à `pipeline.json → debt` (`{source: "review", file, line, issue}`), **sans la montrer
+  chaque entrée par `pipeline.sh debt <nom> review <fichier> "<problème>" [--line <n>]`, **sans la montrer
   au dev** ni la poser en question ; elle sort dans l'evidence sous « Dette existante ». Une
   suggestion qui porte sur du code préexistant (hors du diff depuis la merge-base) est traitée de
-  même : pas présentée, ajoutée à `debt`, et notée `pipeline.json → suggestions.<id> = {"decision":
-  "debt"}` (la visite et l'evidence ne la montrent pas comme « à trancher » ni « non appliquée »).
+  même : pas présentée, ajoutée à `debt`, et notée `pipeline.sh suggestion <nom> <id> debt` (la visite et l'evidence ne la montrent pas comme « à trancher » ni « non appliquée »).
 - `review.json → missing_tests` ne déclenche jamais de boucle ni de re-gel : la liste va à Hugo (7),
   qui ajoute ces tests en fichiers nouveaux.
 - `review.json → to_verify` (ADR 0002) : ce que Romain soupçonne sans l'avoir prouvé en lisant le code ou
   en rejouant un test existant ; il n'écrit pas de probe. `owner: "implementer"` : bloque le verdict comme
   une critique et part à **Ivan** dans la même relance (`claim`, `how`) ; il la prouve par un probe
   `zz_probe_*` ou l'écarte, et la corrige si elle est prouvée. `owner: "hardener"` : ne bloque pas, part à
-  **Hugo** (7) avec `missing_tests`. Au rapport de l'agent, note sur l'entrée de `review.json`
-  `outcome: "proved"|"dismissed"` et `note` (sa preuve en une ligne), et garde la liste pour le prompt de la
+  **Hugo** (7) avec `missing_tests`. Au rapport de l'agent, note l'entrée : `pipeline.sh outcome <nom> review <id>
+  proved|dismissed "<sa preuve en une ligne>"`, et garde la liste pour le prompt de la
   passe suivante de Romain : une entrée écartée ne revient pas sans fait nouveau. Tout écarté et aucune
   critique → rejoue `gauntlet.sh review_verdict <nom>`, vert, sans relancer Nina ni Romain. Les
   `outcome` sortent dans l'evidence avec les critiques résolues.

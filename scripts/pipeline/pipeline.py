@@ -665,6 +665,434 @@ def cmd_set(c, args):
     print(f"{key} écrit")
 
 
+# ---------------------------------------------------------------------------
+# Écritures typées (ADR 0003 : le modèle traduit, le script décide). Chaque valeur est décodée strictement et
+# refusée hors schéma, état intact. `set` (en ligne de commande) ne garde qu'une liste fermée de clés rares.
+# ---------------------------------------------------------------------------
+def _need(args, n, usage):
+    if len(args) < n:
+        die(f"usage : {usage}")
+
+
+def _json_arg(raw, what):
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        die(f"{what} : JSON illisible ({e.msg})")
+
+
+def _one_line(v, what, most=300):
+    if not isinstance(v, str) or not v.strip():
+        die(f"{what} : vide")
+    v = v.strip()
+    if "\n" in v or "\r" in v or len(v) > most:
+        die(f"{what} : une ligne, {most} caractères au plus")
+    return v
+
+
+def _options(args, allowed):
+    """(positionnels, {option: valeur}) ; une option `--x` hors `allowed` est refusée."""
+    pos, opts, i = [], {}, 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--"):
+            if a[2:] not in allowed:
+                die(f"option inconnue : {a} (permises : {', '.join('--' + x for x in allowed)})")
+            if i + 1 >= len(args):
+                die(f"{a} : valeur manquante")
+            opts[a[2:]] = args[i + 1]
+            i += 2
+        else:
+            pos.append(a)
+            i += 1
+    return pos, opts
+
+
+ISSUE_STATUSES = ("none", "to_create", "existing", "created")
+ISSUE_FIELDS = ("status", "backend", "id", "ref", "url", "title")
+
+
+def issue_ref(v, what):
+    """La référence stockée de pipeline/tracker.md, validée ; `v` est déjà décodé."""
+    if not isinstance(v, dict):
+        die(f"{what} : un objet est attendu ({{{', '.join(ISSUE_FIELDS)}}}, pipeline/tracker.md)")
+    extra = [k for k in v if k not in ISSUE_FIELDS]
+    if extra:
+        die(f"{what} : champ inconnu : {', '.join(extra)} (permis : {', '.join(ISSUE_FIELDS)})")
+    if v.get("status") not in ISSUE_STATUSES:
+        die(f"{what} : status ∈ {' | '.join(ISSUE_STATUSES)}")
+    if v.get("backend") not in (None, "gitlab", "notion"):
+        die(f"{what} : backend ∈ gitlab | notion")
+    for k in ("ref", "url", "title"):
+        if v.get(k) is not None and not isinstance(v[k], str):
+            die(f"{what} : {k} est une chaîne")
+    if v.get("id") is not None and (isinstance(v["id"], bool) or not isinstance(v["id"], (str, int))):
+        die(f"{what} : id est une chaîne ou un nombre")
+    if v["status"] in ("existing", "created") and not (v.get("ref") or "").strip():
+        die(f"{what} : un ticket {v['status']} a sa ref (celle qu'on écrit dans une MR)")
+    return v
+
+
+def cmd_issue(c, args):
+    _need(args, 1, "issue <nom> '<référence stockée JSON>'")
+    c.p["issue"] = issue_ref(_json_arg(args[0], "issue"), "issue")
+    c.save()
+    print(f"issue écrit ({c.p['issue']['status']})")
+
+
+SPLIT_STATUSES = ("prévu", "en cours", "MR ouverte", "mergé", "abandonné")
+SPLIT_FIELDS = {"name": None, "package": None, "mode": ("create", "extend"), "size": ("S", "M", "L"),
+                "depends_on": None, "deliverable": None, "tool": ("feature", "fix")}
+SPLIT_USAGE = ("split <nom> add '<json>' | status <n|sous> <statut> [--session <id>] [--branch <b>] [--mr <url>] "
+               "[--reason \"…\"] | ticket <n|sous> '<json>' | depends <n|sous> '<json>'")
+
+
+def _split_index(split, ref):
+    names = [s.get("name") for s in split]
+    if ref.isdigit():
+        if 1 <= int(ref) <= len(split):
+            return int(ref) - 1
+        die(f"split : pas d'entrée n°{ref} ({len(split)} au découpage : {', '.join(names)})")
+    if ref in names:
+        return names.index(ref)
+    die(f"split : pas de sous-feature {ref!r} (découpage : {', '.join(names) or 'vide'})")
+
+
+def _split_cycle(deps):
+    """Un cycle de `deps` ({nom: [dépendances]}) sous forme « a → b → a », ou None."""
+    state = {}
+
+    def visit(n, path):
+        if state.get(n) == 1:
+            return " → ".join(path[path.index(n):] + [n])
+        if state.get(n) == 2:
+            return None
+        state[n] = 1
+        for d in deps.get(n, []):
+            found = visit(d, path + [n])
+            if found:
+                return found
+        state[n] = 2
+        return None
+
+    for n in deps:
+        found = visit(n, [])
+        if found:
+            return found
+    return None
+
+
+def _split_deps(v, split, me, what):
+    names = [s.get("name") for s in split]
+    if not isinstance(v, list) or not all(isinstance(d, str) for d in v):
+        die(f"{what} : depends_on est une liste de noms")
+    if me in v:
+        die(f"{what} : {me} ne peut pas dépendre d'elle-même")
+    unknown = [d for d in v if d not in names]
+    if unknown:
+        die(f"{what} : dépendance inconnue : {', '.join(unknown)} (découpage : {', '.join(names) or 'vide'} ; "
+            "ajoute d'abord celles dont elle dépend)")
+    return list(dict.fromkeys(v))
+
+
+def cmd_split(c, args):
+    """Le découpage d'une feature en L (epic), entrée par entrée : jamais réécrit en entier."""
+    _need(args, 2, SPLIT_USAGE)
+    op, rest = args[0], args[1:]
+    split = list(c.p.get("split") or [])
+    if op == "add":
+        e = _json_arg(rest[0], "split add")
+        if not isinstance(e, dict):
+            die("split add : un objet est attendu")
+        missing = [k for k in SPLIT_FIELDS if k not in e]
+        extra = [k for k in e if k not in SPLIT_FIELDS]
+        if missing or extra:
+            die(f"split add : champ manquant : {', '.join(missing) or '-'} ; champ inconnu : {', '.join(extra) or '-'} "
+                f"(attendus : {', '.join(SPLIT_FIELDS)})")
+        for k, allowed in SPLIT_FIELDS.items():
+            if allowed and e[k] not in allowed:
+                die(f"split add : {k} ∈ {' | '.join(allowed)}")
+            if not allowed and k != "depends_on":
+                e[k] = _one_line(e[k], f"split add : {k}")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", e["name"]):
+            die(f"split add : nom invalide {e['name']!r} (minuscules, chiffres, _)")
+        if any(s.get("name") == e["name"] for s in split):
+            die(f"split add : {e['name']} est déjà au découpage")
+        e["depends_on"] = _split_deps(e["depends_on"], split, e["name"], "split add")
+        split.append({**{k: e[k] for k in SPLIT_FIELDS}, "status": "prévu", "session": None, "ticket": None,
+                      "branch": None, "mr": None})
+        msg = f"split : {e['name']} ajoutée (n°{len(split)}, prévu)"
+    elif op == "status":
+        pos, o = _options(rest, ("session", "branch", "mr", "reason"))
+        _need(pos, 2, SPLIT_USAGE)
+        i, st = _split_index(split, pos[0]), pos[1]
+        if st not in SPLIT_STATUSES:
+            die(f"split status : statut ∈ {' | '.join(SPLIT_STATUSES)}")
+        if st == "abandonné" and not o.get("reason", "").strip():
+            die("split status abandonné : --reason \"<raison>\" obligatoire")
+        if "session" in o and not re.fullmatch(r"local_[A-Za-z0-9_-]+", o["session"]):
+            die(f"split status : --session = l'id local_… de la session lancée, reçu {o['session']!r}")
+        if "branch" in o and not re.fullmatch(r"[^\s~^:?*\[\\]+", o["branch"]):
+            die(f"split status : --branch = un nom de branche git, reçu {o['branch']!r}")
+        if "mr" in o and not re.fullmatch(r"https?://\S+", o["mr"]):
+            die(f"split status : --mr = l'URL de la MR (http…), reçu {o['mr']!r}")
+        sub = dict(split[i], status=st)
+        if "session" in o:
+            sub["session"] = o["session"]
+        if "branch" in o:
+            sub["branch"] = o["branch"]
+        if "mr" in o:
+            sub["mr"] = {"url": o["mr"]}
+        if "reason" in o:
+            sub["reason"] = _one_line(o["reason"], "split status : --reason")
+        split[i] = sub
+        msg = f"split : {sub.get('name')} → {st}"
+    elif op == "ticket":
+        _need(rest, 2, SPLIT_USAGE)
+        i = _split_index(split, rest[0])
+        name = split[i].get("name")
+        split[i] = dict(split[i], ticket=issue_ref(_json_arg(rest[1], f"split ticket {name}"), f"split ticket {name}"))
+        msg = f"split : ticket de {name} écrit"
+    elif op == "depends":
+        _need(rest, 2, SPLIT_USAGE)
+        i = _split_index(split, rest[0])
+        name = split[i].get("name")
+        deps = _split_deps(_json_arg(rest[1], f"split depends {name}"), split, name, f"split depends {name}")
+        graph = {s.get("name"): list(s.get("depends_on") or []) for s in split}
+        graph[name] = deps
+        cycle = _split_cycle(graph)
+        if cycle:
+            die(f"split depends {name} : cycle {cycle}")
+        split[i] = dict(split[i], depends_on=deps)
+        msg = f"split : {name} dépend de {', '.join(deps) or 'rien'}"
+    else:
+        die(f"usage : {SPLIT_USAGE}")
+    c.p["split"] = split
+    c.save()
+    print(msg)
+
+
+SUGGESTION_DECISIONS = ("applied", "skipped", "debt")
+
+
+def cmd_suggestion(c, args):
+    _need(args, 2, "suggestion <nom> <id> applied|skipped|debt [\"<nuance du dev>\"]")
+    sid, dec = args[0], args[1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", sid):
+        die(f"suggestion : identifiant invalide {sid!r} (celui de review.json → suggestions, ex. S1)")
+    if dec not in SUGGESTION_DECISIONS:
+        die(f"suggestion {sid} : décision ∈ {' | '.join(SUGGESTION_DECISIONS)}")
+    v = {"decision": dec}
+    if len(args) > 2 and args[2].strip():
+        v["note"] = _one_line(args[2], f"suggestion {sid} : note")
+    c.p.setdefault("suggestions", {})[sid] = v
+    c.save()
+    print(f"suggestions.{sid} = {dec}")
+
+
+SUSPECT_BY = {"data": "Ivan (data)", "presentation": "Ivan (présentation)", "ivan": "Ivan", "hugo": "Hugo"}
+
+
+def cmd_suspect(c, args):
+    usage = "suspect <nom> <fichier> <ligne> \"<pourquoi>\" --by data|presentation|ivan|hugo"
+    pos, o = _options(args, ("by",))
+    _need(pos, 3, usage)
+    if o.get("by") not in SUSPECT_BY:
+        die(f"suspect : --by ∈ {' | '.join(SUSPECT_BY)} (qui l'a signalé)")
+    if not pos[1].isdigit():
+        die(f"suspect : la ligne est un nombre, reçu {pos[1]!r}")
+    entry = {"file": _one_line(pos[0], "suspect : fichier"), "line": int(pos[1]),
+             "why": _one_line(pos[2], "suspect : pourquoi"), "by": SUSPECT_BY[o["by"]]}
+    tests = c.p.setdefault("suspect_tests", [])
+    if entry not in tests:
+        tests.append(entry)
+    c.save()
+    print(f"test suspect noté ({len(tests)} au total)")
+
+
+OUTCOME_REPORTS = ("review", "tests_review")
+OUTCOME_VERDICTS = ("proved", "dismissed")
+
+
+def cmd_outcome(c, args):
+    """Ce qu'un « à vérifier » (to_verify, ADR 0002) est devenu, noté sur son entrée du rapport."""
+    _need(args, 4, "outcome <nom> review|tests_review <id> proved|dismissed \"<note>\"")
+    rep, vid, verdict = args[0], args[1], args[2]
+    if rep not in OUTCOME_REPORTS:
+        die(f"outcome : {rep} n'a pas de to_verify ; rapport ∈ {' | '.join(OUTCOME_REPORTS)}")
+    if verdict not in OUTCOME_VERDICTS:
+        die(f"outcome : verdict ∈ {' | '.join(OUTCOME_VERDICTS)}")
+    note = _one_line(args[3], "outcome : note (la preuve en une ligne)")
+    path = os.path.join(c.dir, f"{rep}.json")
+    if not os.path.isfile(path):
+        die(f"outcome : {rep}.json absent")
+
+    def mark(state):
+        entries = [e for e in (state.get("to_verify") or []) if isinstance(e, dict)]
+        hit = [e for e in entries if e.get("id") == vid]
+        if not hit:
+            die(f"outcome : pas d'entrée {vid} dans {rep}.json → to_verify "
+                f"(ids : {', '.join(str(e.get('id')) for e in entries) or 'aucun'})")
+        hit[0]["outcome"], hit[0]["note"] = verdict, note
+    statefile.update(path, mark)
+    print(f"{rep}.json → to_verify {vid} : {verdict}")
+
+
+# Rapport → liste de ses entrées bloquantes (dedup : seuls duplicate et extend bloquent).
+ACCEPT_REPORTS = {"review": "critical", "dedup": "verdicts", "spec_review": "blocking", "tests_review": "blocking"}
+
+
+def _blocking(rep, e):
+    return rep != "dedup" or e.get("verdict") in ("duplicate", "extend")
+
+
+def cmd_accept_entry(c, args):
+    """Thibault accepte une entrée bloquante d'un rapport d'agent : `accepted` et `accepted_reason` sur l'entrée
+    (les champs de l'agent, dont `reason` de Denis, restent), tracé dans pipeline.json → accepted pour l'evidence."""
+    usage = "accept-entry <nom> review|dedup|spec_review|tests_review <n>|all \"<raison>\""
+    _need(args, 3, usage)
+    rep, which = args[0], args[1]
+    if rep not in ACCEPT_REPORTS:
+        die(f"accept-entry : rapport ∈ {' | '.join(ACCEPT_REPORTS)}")
+    if which != "all" and not which.isdigit():
+        die(f"accept-entry : <n> (numéro de l'entrée dans {ACCEPT_REPORTS[rep]}, à partir de 1) ou all")
+    reason = _one_line(args[2], "accept-entry : raison")
+    path = os.path.join(c.dir, f"{rep}.json")
+    if not os.path.isfile(path):
+        die(f"accept-entry : {rep}.json absent")
+    key, done = ACCEPT_REPORTS[rep], []
+
+    def mark(state):
+        items = state.get(key) or []
+        if which == "all":
+            idx = [i for i, e in enumerate(items)
+                   if isinstance(e, dict) and _blocking(rep, e) and e.get("accepted") is not True]
+            if not idx:
+                die(f"accept-entry : rien d'ouvert dans {rep}.json → {key}")
+        else:
+            i = int(which) - 1
+            if not 0 <= i < len(items) or not isinstance(items[i], dict):
+                die(f"accept-entry : pas d'entrée n°{which} dans {rep}.json → {key} ({len(items)} entrées)")
+            if not _blocking(rep, items[i]):
+                die(f"accept-entry : l'entrée n°{which} de {rep}.json ne bloque pas ({items[i].get('verdict')})")
+            idx = [i]
+        for i in idx:
+            items[i]["accepted"], items[i]["accepted_reason"] = True, reason
+            done.append(i + 1)
+    statefile.update(path, mark)
+    c.p.setdefault("accepted", []).append({"stage": rep, "entry": which, "at": now(), "reason": reason})
+    c.save()
+    print(f"{rep}.json → {key} : entrée(s) {', '.join(map(str, done))} acceptée(s) — rejoue le verdict")
+
+
+def cmd_watchdog_cron(c, args):
+    _need(args, 1, "watchdog-cron <nom> <id rendu par CronCreate>")
+    if not args[0].strip() or re.search(r"\s", args[0]):
+        die("watchdog-cron : l'id rendu par CronCreate, sans espace")
+    c.p["watchdog_cron"] = args[0]
+    c.save()
+    print(f"watchdog_cron = {args[0]}")
+
+
+def cmd_pass_base(c, args):
+    """Rejeu après amendement : la base de la passe (stub_check et red_check ne jugent que ce qui a changé depuis)."""
+    _need(args, 1, "pass-base <nom> <SHA de HEAD>|clear")
+    if args[0] == "clear":
+        c.p["pass_base"] = None
+    else:
+        sha = args[0].strip()
+        full = git("rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", cwd=c.root, check=False) \
+            if re.fullmatch(r"[0-9a-f]{7,40}", sha) else ""
+        if not full:
+            die(f"pass-base : {sha!r} n'est pas un commit de ce repo (le SHA de HEAD, ou clear)")
+        c.p["pass_base"] = full
+    c.save()
+    print(f"pass_base = {c.p['pass_base']}")
+
+
+def _set_package(c, v):
+    if not isinstance(v, str) or not v.strip() or re.search(r"\s", v):
+        die("set package : un chemin relatif à la racine, sans espace")
+    return v.strip().rstrip("/")
+
+
+def _set_mode(c, v):
+    if v not in ("create", "extend"):
+        die("set mode : mode ∈ create | extend")
+    return v
+
+
+def _set_graph(c, v):
+    if v is not None and (not isinstance(v, str) or not v.strip()):
+        die("set graphify_graph : le chemin du graphe (graph= de graphify.sh prepare), ou null")
+    return v
+
+
+def _set_polish(c, v):
+    if (not isinstance(v, dict) or set(v) - {"retained", "notes"} or not isinstance(v.get("retained"), list)
+            or not all(isinstance(x, str) and re.fullmatch(r"P\d+", x) for x in v["retained"])
+            or not isinstance(v.get("notes", ""), str)):
+        die("set polish : {\"retained\": [\"P1\", …], \"notes\": \"…\"} et rien d'autre")
+    return v
+
+
+def _set_pending(c, v):
+    if not isinstance(v, list) or not all(
+            isinstance(w, dict) and not set(w) - {"op", "args", "since", "reason"}
+            and isinstance(w.get("op"), str) and w["op"].strip() for w in v):
+        die("set pending_writes : [{op, args, since, reason}] (pipeline/tracker.md), op obligatoire")
+    return v
+
+
+def _set_file_reasons(key):
+    def check(c, v):
+        if not isinstance(v, list) or not all(
+                isinstance(e, dict) and set(e) == {"file", "reason"}
+                and all(isinstance(e[k], str) and e[k].strip() for k in e) for e in v):
+            die(f"set {key} : [{{file, reason}}], les deux non vides")
+        return v
+    return check
+
+
+def _set_hardening(c, v):
+    if not isinstance(v, dict) or set(v) != {"tests_added"}:
+        die("set hardening : {\"tests_added\": [...]} et rien d'autre")
+    return v
+
+
+# Les seules clés que `pipeline.sh set` écrit encore. hardening.tests_added : écrit par le check tests_added du
+# gauntlet ; cmd_set le ramène au package.
+SET_KEYS = {
+    "package": _set_package, "mode": _set_mode, "graphify_graph": _set_graph, "polish": _set_polish,
+    "pending_writes": _set_pending, "red_accept_error": _set_file_reasons("red_accept_error"),
+    "red_accept_green": _set_file_reasons("red_accept_green"), "hardening.tests_added": lambda c, v: v,
+    "hardening": _set_hardening,
+}
+# Les clés qui ont leur commande : `set` les refuse en la nommant.
+SET_REPLACED = {
+    "split": "pipeline.sh split <nom> add|status|ticket|depends", "suggestions": "pipeline.sh suggestion",
+    "suspect_tests": "pipeline.sh suspect", "issue": "pipeline.sh issue", "watchdog_cron": "pipeline.sh watchdog-cron",
+    "pass_base": "pipeline.sh pass-base", "recap": "pipeline.sh recap", "accepted": "pipeline.sh accept-entry",
+    "waiting": "pipeline.sh ask", "human_gates": "pipeline.sh gate", "loops": "pipeline.sh loop",
+    "debt": "pipeline.sh debt", "size": "pipeline.sh size", "writes_extra": "pipeline.sh extra",
+    "qa_devices": "pipeline.sh devices",
+}
+
+
+def cmd_set_closed(c, args):
+    """`pipeline.sh set` : la liste fermée SET_KEYS, valeur en JSON validée. Le reste a sa commande."""
+    _need(args, 2, f"set <nom> <clé> <json>  (clés : {', '.join(SET_KEYS)})")
+    key = args[0]
+    if key not in SET_KEYS:
+        root = key.split(".")[0]
+        if root in SET_REPLACED:
+            die(f"set {key} : refusé, {root} s'écrit par {SET_REPLACED[root]}")
+        die(f"set : clé hors liste : {key} (permises : {', '.join(SET_KEYS)} ; le reste a sa commande, "
+            "pipeline.sh --help)")
+    val = SET_KEYS[key](c, _json_arg(args[1], f"set {key}"))
+    cmd_set(c, [key, json.dumps(val, ensure_ascii=False)])
+
+
 def cmd_extra(c, args):
     """Ouvre des zones d'écriture pour cette feature seulement ; sans argument, liste les zones en vigueur."""
     feat = c.p.setdefault("writes_extra", [])
@@ -1313,7 +1741,9 @@ def record_refreeze(c, sha_key, files, cause, stage, what):
 
 COMMANDS = {
     "next": cmd_next, "status": cmd_status, "init": cmd_init, "size": cmd_size, "pass": cmd_pass, "join": cmd_join,
-    "skip": cmd_skip, "gate": cmd_gate, "loop": cmd_loop, "debt": cmd_debt, "accept": cmd_accept, "set": cmd_set, "extra": cmd_extra, "ask": cmd_ask, "recap": cmd_recap,
+    "skip": cmd_skip, "gate": cmd_gate, "loop": cmd_loop, "debt": cmd_debt, "accept": cmd_accept, "set": cmd_set_closed, "extra": cmd_extra, "ask": cmd_ask, "recap": cmd_recap,
+    "split": cmd_split, "suggestion": cmd_suggestion, "suspect": cmd_suspect, "issue": cmd_issue, "outcome": cmd_outcome,
+    "accept-entry": cmd_accept_entry, "watchdog-cron": cmd_watchdog_cron, "pass-base": cmd_pass_base,
     "devices": cmd_devices, "watchdog": cmd_watchdog,
     "after-architect": cmd_after_architect, "reached": cmd_reached, "replay": cmd_replay, "hook-verdict": cmd_hook_verdict, "contracts-files": cmd_contracts_files,
     "commit-contracts": cmd_commit_contracts, "freeze": cmd_freeze, "refreeze": cmd_refreeze,

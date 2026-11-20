@@ -13,12 +13,12 @@ les fichiers modifiés), et `review.json → missing_tests`.
 
 Prompt : nom, package, gabarit, chemin du rapport de mutation, `review.json` (pour `missing_tests` et
 les `to_verify` d'`owner: "hardener"` : Hugo les prouve par un test, gardé en `_mutation_test`, ou les écarte ;
-note leur `outcome` dans `review.json` à son rapport). Des `to_verify` de Hugo comptent comme des
+à son rapport, note chacun : `pipeline.sh outcome <nom> review <id> proved|dismissed "<note>"`). Des `to_verify` de Hugo comptent comme des
 `missing_tests` pour le gabarit S : ils suffisent à lancer Hugo.
 `stages.harden = PASSED` → pas d'arrêt : passe à 8. Les mutants expliqués (`mutants.md`), le score et
 les tests ajoutés sont montrés dans la visite guidée, rattachés à l'étape du fichier muté. Les tests
 ajoutés, c'est le gate de Hugo qui les note (check `tests_added` du profil `harden` → `pipeline.json →
-hardening.tests_added`, relatifs au package) : ne les écris pas toi-même. Note dans `suspect_tests`
-(`by: "Hugo"`) les tests existants qu'il signale suspects. `FAILED` → pas de point imprévu ici : la
+hardening.tests_added`, relatifs au package) : ne les écris pas toi-même. Les tests existants qu'il signale
+suspects : `pipeline.sh suspect <nom> <fichier> <ligne> "<pourquoi>" --by hugo`. `FAILED` → pas de point imprévu ici : la
 visite (8b) s'ouvre en le signalant, et ne peut pas être validée tant qu'il l'est.
 

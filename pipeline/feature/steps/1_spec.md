@@ -80,7 +80,8 @@ relance Sophie avec le retour, puis 1b), plus, dans le même appel :
 - une question par « Question pour Thibault » de Sophie et par bloquant `owner: "thibault"` de Camille :
   la proposition de Sophie « (Recommandé) », l'alternative, « Autre (je précise) ». Un choix autre que
   la proposition relance Sophie (un seul envoi pour toutes les réponses). Chaque bloquant de Camille
-  ainsi tranché reçoit `"accepted": true` et la raison ; `spec_review_verdict` doit être vert avant la
+  ainsi tranché reçoit `pipeline.sh accept-entry <nom> spec_review <n> "<la réponse de Thibault>"` (`<n>` : rang
+  dans `blocking`, à partir de 1) ; `spec_review_verdict` doit être vert avant la
   validation. En **mode complet** (feature commencée avant l'ADR 0015), un bloquant qui demande de
   changer un contrat se tranche comme en 1f ;
 - une question par ligne de §9 encore `proposée` (une dépendance découverte) : la proposition

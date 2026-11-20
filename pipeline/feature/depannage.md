@@ -54,11 +54,12 @@
   et `pubspec.yaml` sont ouverts au test-writer et au hardener, et ses tests sont gelés pour Ivan et Nina.
 - **`red_check` : « ces tests échouent sur leur montage »** alors que l'échec est voulu (un widget qui jette
   exprès, une erreur de la plateforme que le test provoque). En place : Thibault l'accepte fichier par
-  fichier dans `pipeline.json → red_accept_error` (`[{file, reason}]`) ; le gate le signale encore, avec
+  fichier dans `pipeline.json → red_accept_error` (`pipeline.sh set <nom> red_accept_error '[{"file": …,
+  "reason": …}]'`, la liste entière) ; le gate le signale encore, avec
   la raison. Sinon c'est à Théo de corriger le montage.
 - **`stub_check` / `red_check` rouges sur du code ou des tests d'une passe déjà validée** (rejeu après
   amendement). En place : `pipeline.json → pass_base` (voir « Rejeu » en 0, Préconditions) restreint ces deux gates
-  à ce qui a changé depuis. Ne pas `accept` : poser `pass_base`.
+  à ce qui a changé depuis. Ne pas `accept` : `pipeline.sh pass-base <nom> <SHA>`.
 - **`deps_features` rouge sur une dépendance ou un cycle déjà présents sur la base** (mode extend).
   En place : seuls une dépendance absente du pubspec de la base et un cycle qui emprunte une arête
   ajoutée bloquent ; le reste sort en `[WARN] … préexistant`, à reporter en dette.

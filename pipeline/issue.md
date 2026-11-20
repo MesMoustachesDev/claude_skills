@@ -9,7 +9,9 @@ validation du contenu.
 
 L'état vit dans `pipeline.json` (feature), `fix.json` (fix), clé `issue` ; pour les sous-features
 d'un epic, dans `pipeline.json → split[i].ticket` de la feature parente. Format : la « Référence
-stockée » de `tracker.md`.
+stockée » de `tracker.md`. Chaque `issue = …` de ce fichier s'écrit par le script, qui refuse ce qui sort
+de ce format : `pipeline.sh issue <nom> '<json>'` (feature, epic), `fix.py set <nom> issue '<json>'` (fix),
+`pipeline.sh split <epic> ticket <sous> '<json>'` (sous-feature).
 
 ## A. Au démarrage, avant le premier agent
 

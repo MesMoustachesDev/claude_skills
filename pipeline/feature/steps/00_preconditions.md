@@ -21,8 +21,8 @@
     `~/.claude/pipeline/graphify.md`). Lis la dernière ligne de stdout : `absent` → ne parle pas de graphify
     et continue ; `stale` ou `échec` → note la ligne et continue sans carte. Sur `ok`, garde la valeur
     de `graph=` (chemin du graphe relatif à la racine, ex. `app/graphify-out/graph.json`) et
-    écris-la dans `pipeline.json → graphify_graph` (à la création, ou en remplacement à la reprise ;
-    `null` hors `ok`) : tu la passes à Sophie et à Arthur, qui s'en servent dès le cadrage, et à tout
+    écris-la par `pipeline.sh set <nom> graphify_graph '"<chemin>"'` (à la création, ou en remplacement à la
+    reprise ; `null` hors `ok`) : tu la passes à Sophie et à Arthur, qui s'en servent dès le cadrage, et à tout
     agent relancé plus tard ; 9a le mettra à jour.
   - **Serena** : `bash ~/.claude/scripts/serena.sh prepare <worktree>` (contrat :
     `~/.claude/pipeline/serena.md`), après la carte et à chaque reprise. Lis la dernière ligne de stdout :
@@ -73,10 +73,10 @@
   gauntlet et les hooks : c'est ce qui définit le périmètre. Changement de package ou de mode validé
   au cadrage : `pipeline.sh set <nom> package '"<chemin>"'` et `pipeline.sh set <nom> mode '"extend"'`.
   **Rejeu** (amendement de spec, nouvelle passe contracts → red → green sur du code déjà implémenté) :
-  avant de relancer la première étape rejouée, `pipeline.sh set <nom> pass_base '"<SHA de HEAD>"'` (le
+  avant de relancer la première étape rejouée, `pipeline.sh pass-base <nom> <SHA de HEAD>` (le
   travail de la passe validée). `stub_check` et `red_check` ne jugent alors que ce qui a changé depuis :
   le code et les tests de la passe précédente ne sont plus « non-stub » ni « tout vert » à tort. Les
-  gates d'intégrité gardent le périmètre de la feature. `pipeline.sh set <nom> pass_base null` une fois
+  gates d'intégrité gardent le périmètre de la feature. `pipeline.sh pass-base <nom> clear` une fois
   le rejeu vert.
 - **Watchdog** (création comme reprise, une fois par session). Le pipeline ne reste jamais des heures
   sans avancer : sur `import_cancel_sync`, `red` a été joint à 21 h 54, et 3b n'a été lancée qu'à 9 h.
@@ -93,7 +93,7 @@
      PushNotification d'une ligne, au plus une fois par watchdog.renotify_minutes. done → CronDelete
      de watchdog_cron. Détail : feature.md, « Watchdog ».
      ```
-     Garde l'id dans `pipeline.sh set <nom> watchdog_cron '"<id>"'`. Il ne se déclenche que session
+     Garde l'id : `pipeline.sh watchdog-cron <nom> <id>`. Il ne se déclenche que session
      inactive : il ne coupe jamais un tour. Il expire au bout de 7 jours : en reprise, recrée-le
      (`CronList` d'abord, pas de doublon). Un cron de cette feature dont le prompt est encore
      `/feature <nom> watchdog` (ancien format) : `CronDelete`, puis recrée-le.

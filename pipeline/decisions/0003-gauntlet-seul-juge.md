@@ -3,9 +3,10 @@
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-10
 (trous du gauntlet, plus bas), le 2026-11-17 (checks d'avertissement, plus bas), le 2026-11-19 (verrou de l'état)
 et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état,
-puis trous communs à `/feature` et `/fix`)
+puis trous communs à `/feature` et `/fix`, puis sous-commandes typées de `pipeline.sh`)
 Où elle vit : `scripts/gauntlet.sh` et `scripts/gauntlet/` (profils, checks) · `hooks/pipeline-gate.sh`
-(gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, sous le verrou de
+(gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, par des sous-commandes typées et un
+`set` à liste fermée, et les `accepted` / `outcome` des rapports d'agent ; sous le verrou de
 `scripts/statefile.py`, comme `review.py`, `fix/steps.py` et `learn.py` ; les deux gates par `hook-verdict`,
 via `gate_run` de `hooks/lib.sh`) · `scripts/fix/fix.py` (seul à écrire `fix.json`, `hooks/fix-gate.sh` par
 son `hook-verdict`) · `hooks/state-guard.sh` (refuse l'écriture de l'état à la main) · `pipeline/conduite.md`
@@ -127,3 +128,22 @@ avait ses trous :
 
 Un check qui juge la même chose pour `/feature` et `/fix` vit une fois, dans `scripts/gauntlet/` ; chaque
 pipeline ne garde que ce qui lui est propre (son périmètre, ses fichiers, son en-tête).
+
+## Amendement du 2026-11-20 : des sous-commandes typées à la place de `pipeline.sh set`
+
+Côté `/feature` et `/epic`, `pipeline.sh set` écrivait n'importe quelle clé pointée avec n'importe quelle valeur
+(325 appels en un mois), et ne savait pas indexer une liste : `set split.0.status …` levait une erreur, si bien que
+le modèle réécrivait tout le découpage de l'epic. Les `accepted` et les `outcome` des rapports d'agent
+(`review.json`, `dedup.json`, `spec_review.json`, `tests_review.json`) s'éditaient à la main. Désormais, comme pour
+`fix.json` :
+
+- chaque écriture courante a sa commande, qui décode la valeur et refuse ce qui sort du schéma, état intact :
+  `split add|status|ticket|depends` (ADR 0013, 0014), `suggestion <id> applied|skipped|debt`, `suspect`,
+  `issue` (la référence stockée de `tracker.md`), `outcome <rapport> <id> proved|dismissed`, `accept-entry
+  <rapport> <n>|all "<raison>"`, `watchdog-cron`, `pass-base <SHA>|clear` ;
+- `accept-entry` écrit `accepted` et `accepted_reason` sur l'entrée, sous le verrou, sans toucher aux champs de
+  l'agent (le `reason` de Denis reste), et trace l'acceptation dans `pipeline.json → accepted` pour l'evidence.
+  Elle reste une décision de Thibault (« Hors champ ») ;
+- `set` ne garde qu'une liste fermée de clés rares, chacune avec son schéma (`package`, `mode`, `graphify_graph`,
+  `polish`, `pending_writes`, `red_accept_error`, `red_accept_green`, `hardening` / `hardening.tests_added` du gauntlet). Une
+  clé qui a sa commande est refusée en la nommant ; toute autre aussi. `fix.py set` garde sa propre liste.

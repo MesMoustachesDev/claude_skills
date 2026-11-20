@@ -1,8 +1,8 @@
 # 0014 — Un epic a son plan dans `.claude/plans/`, écrit avant tout lancement
 
-Statut : acceptée (2026-11-12)
+Statut : acceptée (2026-11-12), amendée le 2026-11-20 (`split` écrit par `pipeline.sh split`, plus bas)
 Où elle vit : `commands/epic.md` (nouvel epic point 5, « Le plan de l'epic », `sync` point 1),
-`pipeline/feature/steps/0b_cadrage.md` (point 7)
+`pipeline/feature/steps/0b_cadrage.md` (point 7), `scripts/pipeline/pipeline.py` (`cmd_split`)
 
 ## Contexte
 
@@ -28,3 +28,9 @@ vue pour Thibault et le panneau.
 ## Hors champ
 
 Le format du panneau Pipeline lui-même (mod pipeline-view).
+
+## Amendement du 2026-11-20 : `split` s'écrit entrée par entrée
+
+Le plan suit `split`, qui ne s'écrit plus que par `pipeline.sh split <nom> add|status|ticket|depends` (ADR 0013,
+amendement du même jour) : chaque `→ <branche>`, `[fait]` ou `[abandonné]` du plan correspond à un `split status`
+du même tour.

@@ -54,8 +54,9 @@ comptabilité de `pipeline.json` sont tenus par un script, pas par toi.
    citée dans son fichier, `steps/<étape>_*.md`. Gabarits et reclassement :
    `~/.claude/pipeline/feature/gabarits.md`, à lire en 0b, en 1e et à chaque reclassement.
 3. **Toute écriture de `pipeline.json` passe par `pipeline.sh`.** Tu n'édites jamais le fichier à la
-   main : `pass`, `skip`, `join` (étapes 3 et 4 : gate complet après les deux moitiés), `gate`, `size`, `loop`, `debt`, `accept`, `set` (écriture libre, pour ce qu'aucune
-   commande ne couvre : `suggestions.S1`, `issue`, `suspect_tests`…), `after-architect`, `replay` (un gate rejoué à la main
+   main : `pass`, `skip`, `join` (étapes 3 et 4 : gate complet après les deux moitiés), `gate`, `size`, `loop`, `debt`, `accept`, `accept-entry`, `suggestion`,
+   `suspect`, `issue`, `outcome`, `watchdog-cron`, `pass-base`, `set` (liste fermée de clés rares, valeur validée ; une
+   clé qui a sa commande est refusée), `after-architect`, `replay` (un gate rejoué à la main
    réécrit le stage de son agent),
    `commit-contracts`, `freeze`, `refreeze`. `pipeline.sh --help` les liste. `loop` sort en code 3
    quand le plafond de la boucle est dépassé (il dépend du gabarit) : plus de relance, Thibault
@@ -228,8 +229,8 @@ d'abord). Ici, celles propres à `/feature`.
   `contracts (by Thibault) — <quoi>`.
 - **`status`** : `pipeline.sh status <nom>` tel quel (tableau, `SKIPPED` avec sa raison, issue,
   découpage en L). En L, ajoute l'état de chaque sous-feature. Rien d'autre.
-- **`accept <étape> "<raison>"`** : pose `"accepted": true` et la raison sur les entrées bloquantes
-  du rapport de l'étape (`dedup.json`, `review.json`, `spec_review.json`, `tests_review.json`),
-  `pipeline.sh accept <nom> <étape> "<raison>"`, relance le verdict. Toujours sur
+- **`accept <étape> "<raison>"`** : `pipeline.sh accept-entry <nom> <rapport> all "<raison>"` (ou `<n>`, le
+  numéro d'une seule entrée) sur le rapport de l'étape (`dedup`, `review`, `spec_review`, `tests_review`) : il pose
+  `accepted` et la raison sur les entrées bloquantes et trace l'acceptation ; puis relance le verdict. Toujours sur
   instruction explicite du dev, jamais de ta propre initiative ; chaque acceptation apparaît
   dans l'evidence.
