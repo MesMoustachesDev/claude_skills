@@ -3,7 +3,8 @@
 Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-10
 (trous du gauntlet, plus bas), le 2026-11-17 (checks d'avertissement, plus bas), le 2026-11-19 (verrou de l'état)
 et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état,
-puis trous communs à `/feature` et `/fix`, puis sous-commandes typées de `pipeline.sh`)
+puis trous communs à `/feature` et `/fix`, puis sous-commandes typées de `pipeline.sh`), le 2026-11-23 (`advance` :
+le verdict joué par le script avant `pass`)
 Où elle vit : `scripts/gauntlet.sh` et `scripts/gauntlet/` (profils, checks) · `hooks/pipeline-gate.sh`
 (gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, par des sous-commandes typées et un
 `set` à liste fermée, et les `accepted` / `outcome` des rapports d'agent ; sous le verrou de
@@ -147,3 +148,16 @@ le modèle réécrivait tout le découpage de l'epic. Les `accepted` et les `out
 - `set` ne garde qu'une liste fermée de clés rares, chacune avec son schéma (`package`, `mode`, `graphify_graph`,
   `polish`, `pending_writes`, `red_accept_error`, `red_accept_green`, `hardening` / `hardening.tests_added` du gauntlet). Une
   clé qui a sa commande est refusée en la nommant ; toute autre aussi. `fix.py set` garde sa propre liste.
+
+## Amendement du 2026-11-23 : `advance` joue le verdict avant `pass`
+
+Au rapport d'un agent, l'orchestrateur enchaînait `next --after`, le verdict (`gauntlet.sh review_verdict`…), `pass` et
+`next` : quatre appels, et `pass` ne vérifiait rien, c'est le modèle qui le posait après avoir lu le verdict. Désormais
+`pipeline.sh advance <nom> <étape>` fait les quatre : il attend le hook de l'agent, joue le verdict de l'étape
+(`spec_contracts` : `spec_lint` ; `test_plan_review` : `tests_review_verdict` ; `dedup_clean` : `dedup_verdict` ;
+`review` : `review_verdict`) ou vérifie le point d'étape (`cadrage`, `spec` : `human_gates` posé par `gate`), et n'écrit
+`PASSED` que si tout est vert ; rouge, il sort en 1 sans rien écrire. Une étape que le hook de l'agent juge lui-même
+(`contracts`, `test_plan`, `clean`, `harden`, `qa`, `dedup`, le brouillon de 1c) : `advance` attend ce verdict et
+n'écrit rien. Il refuse une étape que la feature n'a pas atteinte. `pass` reste pour les cas que l'étape décrit sans
+verdict (1d sans candidat, evidence). `next` donne aussi, en un appel, le texte de l'étape, le prompt de lancement
+rempli et cette commande de clôture (point 17 du plan de refacto).

@@ -4,10 +4,19 @@
 # L'orchestrateur ne calcule plus l'étape suivante ni ne réécrit pipeline.json à la main : il appelle
 # ce script, qui décide de façon déterministe. À lancer depuis le worktree de la feature.
 #
-#   pipeline.sh next <nom> [--json] [--after <profil>]  étape suivante, fichier d'étape à lire, entrées à passer ;
-#                                                --after : au rapport d'un agent, attend que le hook de son gate ait joué,
-#                                                et, gate rouge, que l'agent renvoyé au travail ait un verdict (exit 4 :
-#                                                budget de 540 s épuisé, relance la même commande)
+#   pipeline.sh next <nom> [--json] [--after <profil>] [--full]  tout pour l'étape suivante en un appel : l'étape,
+#                                                le texte utile de son step, le prompt de lancement rempli de chaque
+#                                                agent (racine, chemins, prénom), la commande qui la clôt (« clôture »),
+#                                                les entrées ; --after : au rapport d'un agent, attend que le hook de son
+#                                                gate ait joué, et, gate rouge, que l'agent renvoyé au travail ait un
+#                                                verdict (exit 4 : budget de 540 s épuisé, relance la même commande) ;
+#                                                le step n'est réimprimé que si l'étape a changé (--full : toujours)
+#   pipeline.sh advance <nom> <étape>            au rapport de l'agent : clôt l'étape puis imprime la suivante comme next.
+#                                                Jugée par le hook (contracts_draft, dedup, contracts, test_plan, clean,
+#                                                harden, qa) : attend son verdict (+ after-architect en 1c). Jugée par un
+#                                                verdict (spec_contracts, test_plan_review, dedup_clean, review) ou un
+#                                                point d'étape (cadrage, spec) : le vérifie, joue le gauntlet, pass si
+#                                                vert ; rouge : exit 1, rien d'écrit
 #   pipeline.sh status <nom>                     tableau d'état (commande /feature <nom> status)
 #   pipeline.sh init <nom> --mode M --package P --base B
 #   pipeline.sh size <nom> S|M|L "<raison>"      gabarit (reclassement tracé dans size_changes)

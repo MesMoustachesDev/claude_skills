@@ -19,7 +19,9 @@ import stacklib  # noqa: E402  (scripts/stacklib.py : le langage d'un package et
 import statefile  # noqa: E402  (scripts/statefile.py : lecture, écriture sous verrou)
 from statefile import die, now  # noqa: E402,F401
 
-STEPS_DIR = os.path.expanduser("~/.claude/pipeline/feature/steps")
+SCRIPTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Les steps de ce checkout (~/.claude en usage, le worktree en test).
+STEPS_DIR = os.path.normpath(os.path.join(SCRIPTS_DIR, "..", "pipeline", "feature", "steps"))
 
 # Ordre de reprise : (clé d'état, étape, titre, fichier d'étape, agent).
 # Une clé « hg.x » est un point d'étape (human_gates.x), les autres sont des stages.
@@ -273,6 +275,223 @@ def inputs(c):
     return out
 
 
+# ---------------------------------------------------------------------------
+# Tout ce qu'il faut pour l'étape, en un appel (point 17) : le texte utile du step, le prompt de lancement
+# rempli, la commande qui clôt l'étape. Le step reste la référence : le prompt en est la base, que l'étape
+# complète dans ses cas particuliers (relance, mode correction, mode ciblé).
+# ---------------------------------------------------------------------------
+# Sections d'un fichier d'étape (en-têtes « ### <id>. ») à montrer pour une clé ; par défaut, celle de son
+# numéro d'étape ; aucune trouvée : le fichier entier.
+SECTIONS = {"spec": ["1", "1b"], "spec_contracts": ["1f", "1g"]}
+# Étapes dont relève le hook d'un profil, quand son nom ne le dit pas (red_data → red).
+PROFILE_KEYS = {"spec_lint": ["spec", "spec_contracts"], "spec_review": ["spec"],
+                "tests_review": ["test_plan_review", "hg.tests"], "dedup": ["dedup", "dedup_clean"]}
+
+
+def section_of(key):
+    """(fichier d'étape, sections) d'une clé d'ORDER, ou None."""
+    for k, step, _, fname, _ in ORDER:
+        if k == key:
+            return (fname, tuple(SECTIONS.get(k, [step])))
+    return None
+
+
+def step_shown(keys, n):
+    """Au rapport d'un agent, l'étape n a le même texte de step qu'une des étapes keys, celle où il a été lancé :
+    ce texte est déjà dans la conversation."""
+    cur = section_of(n["key"])
+    return cur is not None and cur in {section_of(k) for k in keys}
+
+
+def profile_keys(profile):
+    return PROFILE_KEYS.get(profile) or [k for k, *_ in ORDER if profile == k or profile.startswith(k + "_")]
+
+
+def step_text(n):
+    """Le texte utile de l'étape n (next_step) : ses sections du fichier d'étape, avec ce qui précède le premier
+    en-tête ; [(fichier, ids, texte)]."""
+    out = []
+    for fname in ([n["file"]] if n.get("file") else []) + list(n.get("extra_files") or []):
+        path = os.path.join(STEPS_DIR, fname)
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        parts = re.split(r"(?m)^(?=### )", text)
+        want = SECTIONS.get(n["key"], [n["step"]]) if not n.get("extra_files") and n["key"] != "split" else []
+        ids = lambda s: re.match(r"### ([0-9]+[a-z]?)\.", s)
+        kept = [s for s in parts if ids(s) and ids(s).group(1) in want]
+        if kept:
+            pre = "".join(s for s in parts[:1] if not ids(s))
+            out.append((path, [ids(s).group(1) for s in kept], (pre + "".join(kept)).strip()))
+        else:
+            out.append((path, [], text.strip()))
+    return out
+
+
+def _rel(c, path):
+    return os.path.relpath(path, c.root)
+
+
+def prompt_items(c, names):
+    """Lignes « clé : valeur » du prompt de lancement, dans l'ordre demandé ; un fichier absent est omis, sauf
+    ceux que l'agent écrit (marqués « à écrire »)."""
+    feat = lambda f: os.path.join(c.dir, f)
+    con = c.p.get("contracts") or {}
+    lines = []
+    for name in names:
+        if name in ("cadrage.md", "spec.md", "archi.json", "tests.md", "dedup.md", "review.json", "tests_plan.json",
+                    "dedup_candidates.json", "tests_review.md", "qa.md"):
+            if os.path.isfile(feat(name)):
+                lines.append(f"{name} : {_rel(c, feat(name))}")
+            elif name == "spec.md":
+                lines.append(f"spec.md (à écrire) : {_rel(c, feat(name))}")
+        elif name in ("last_red.log", "last_clean.log", "last_maintain.log"):
+            f = os.path.join(c.dir, ".gauntlet", name)
+            if os.path.isfile(f):
+                lines.append(f"{name} : {_rel(c, f)}")
+        elif name in ("create_feature_rules.md", "create_screen_rules.md", "pipeline_answers.md", "pr_rules.md"):
+            f = os.path.join(c.root, ".claude", "rules", name)
+            if os.path.isfile(f):
+                lines.append(f"{name} : {_rel(c, f)}")
+        elif name == "feature_pipeline.md":
+            lines.append(f"feature_pipeline.md : {_rel(c, c.cfg_file)}")
+        elif name == "reviewPR.md":
+            lines.append(f"reviewPR.md : {os.path.normpath(os.path.join(SCRIPTS_DIR, '..', 'commands', 'reviewPR.md'))}")
+        elif name == "contracts":
+            if con.get("sha"):
+                lines.append(f"contracts.sha : {con['sha']}")
+            if con.get("files"):
+                lines.append(f"contracts.files : {', '.join(con['files'])}")
+        elif name == "merge_base":
+            mb = ""
+            for ref in (f"origin/{c.base()}", c.base()):
+                mb = git("merge-base", "HEAD", ref, cwd=c.root, check=False)
+                if mb:
+                    break
+            if mb:
+                lines.append(f"merge-base avec {c.base()} (le périmètre) : {mb}")
+        elif name in ("tests_freeze_sha", "graphify_graph"):
+            if c.p.get(name):
+                lines.append(f"{name} : {c.p[name]}")
+        elif name == "brick":
+            if c.cfg("brick"):
+                lines.append(f"brick : {c.cfg('brick')}")
+        elif name == "cap":
+            lines.append("plafond : spec ≤ 15 Ko (gabarit S)" if c.size == "S" else "plafond : spec ≤ 40 Ko")
+        else:   # consigne fixe, recopiée telle quelle
+            lines.append(name)
+    return lines
+
+
+# Agents lancés à chaque étape : (prénom, subagent_type, entrées et consignes du step, dans son ordre).
+ANSWERS = "pipeline_answers.md"
+LAUNCH = {
+    "spec": [
+        ("Sophie", "feature-specifier", ["mode scénarios", "cadrage.md",
+         "cadrage validé : périmètre, comportements et séquences figés, ne les rediscute pas", "spec.md", "cap", ANSWERS]),
+        ("Camille", "feature-spec-critic", ["mode scénarios", "spec.md", "archi.json", "cadrage.md",
+         "create_feature_rules.md", "cap", ANSWERS]),
+    ],
+    "contracts_draft": [("Arthur", "feature-architect", ["mode brouillon", "cadrage.md", "spec.md", "archi.json",
+                         "create_feature_rules.md", "brick", "graphify_graph", ANSWERS])],
+    "dedup": [("Denis", "feature-dedup", ["dedup_candidates.json", "cadrage.md"])],
+    "spec_contracts": [("Sophie", "feature-specifier", ["mode contrats", "spec.md", "cadrage.md", "contracts",
+                        "contrats écrits par Thibault : la spec les décrit, elle ne les change pas", "cap", ANSWERS])],
+    "contracts": [("Arthur", "feature-architect", ["mode complétion", "spec.md", "contracts",
+                   "fichiers de Thibault : n'y ajoute que des imports ou des part", "create_feature_rules.md",
+                   "create_screen_rules.md", "brick", ANSWERS])],
+    "test_plan": [("Théo-liste", "feature-test-planner", ["spec.md", "cadrage.md", "archi.json"])],
+    "test_plan_review": [("Gaëlle", "feature-test-reviewer", ["mode liste", "spec.md", "cadrage.md", "archi.json",
+                          "tests_plan.json"])],
+    "red": [
+        ("Théo (data/domain)", "feature-test-writer-data", ["spec.md", "tests_plan.json",
+         "tu écris les tests de la liste dont le fichier est dans ta zone, ni plus ni moins",
+         "tu écris en parallèle de l'autre moitié ; ton fichier d'agent dit ce que tu lis et où tu écris"]),
+        ("Théo (présentation)", "feature-test-writer-presentation", ["spec.md", "tests_plan.json", "cadrage.md", "archi.json",
+         "tu écris les tests de la liste dont le fichier est dans ta zone, ni plus ni moins",
+         "tu écris en parallèle de l'autre moitié ; ton fichier d'agent dit ce que tu lis et où tu écris"]),
+    ],
+    "hg.tests": [("Gaëlle", "feature-test-reviewer", ["spec.md", "cadrage.md", "archi.json", "tests.md"])],
+    "green": [
+        ("Ivan (data/domain)", "feature-implementer-data", ["spec.md", "tests.md", "last_red.log",
+         "tu implémentes en parallèle de l'autre moitié ; ton fichier d'agent dit ta zone"]),
+        ("Ivan (présentation)", "feature-implementer-presentation", ["spec.md", "tests.md", "last_red.log",
+         "create_screen_rules.md", "tu implémentes en parallèle de l'autre moitié ; ton fichier d'agent dit ta zone"]),
+    ],
+    "clean": [("Nina", "feature-cleaner", ["last_clean.log", "dedup.md"])],
+    "dedup_clean": [("Denis", "feature-dedup", ["dedup_candidates.json", "cadrage.md"])],
+    "review": [("Romain", "feature-reviewer", ["spec.md", "merge_base", "tests_freeze_sha", "tests.md",
+                "last_maintain.log", "dedup.md", "pr_rules.md", "create_feature_rules.md", "create_screen_rules.md",
+                "reviewPR.md", "contracts", "archi.json", ANSWERS])],
+    "harden": [("Hugo", "feature-hardener", ["review.json"])],
+    "qa": [("Quentin", "feature-qa", ["spec.md", "feature_pipeline.md", "create_screen_rules.md"])],
+}
+
+
+def launches(c, key):
+    """Prompts de lancement remplis de l'étape : [{agent, subagent_type, prompt}]. Chacun commence par la racine
+    du worktree (les hooks la lisent)."""
+    out = []
+    for who, slug, names in LAUNCH.get(key, []):
+        head = [f"Racine : {c.root}", f"Tu es {who.split(' (')[0]}. Feature : {c.name} · package : {c.package} · "
+                f"mode : {c.p.get('mode') or 'create'} · gabarit : {c.size}"]
+        if slug == "feature-architect" and key == "contracts_draft" and c.p.get("mode") == "extend":
+            names = names + ["extend : pas de scaffold ; ajoute dans l'existant ; ne renomme rien"]
+        out.append({"agent": who, "subagent_type": slug, "prompt": "\n".join(head + prompt_items(c, names))})
+    return out
+
+
+# Étapes que `advance` clôt. Gate « hook:<profil> » : le hook de fin de l'agent écrit stages.<clé> lui-même,
+# advance attend son verdict (comme next --after). Sinon : (point d'étape requis, hook de l'agent à attendre,
+# profils du gauntlet à jouer), puis pass si tout est vert.
+ADVANCE = {
+    "cadrage": ("cadrage", None, []),
+    "spec": ("spec", None, []),
+    "contracts_draft": "hook:contracts",   # puis after-architect
+    "dedup": "hook:dedup",
+    "spec_contracts": (None, "spec_lint", ["spec_lint"]),
+    "contracts": "hook:contracts",
+    "test_plan": "hook:test_plan",
+    "test_plan_review": (None, "tests_review", ["tests_review_verdict"]),
+    "dedup_clean": (None, "dedup", ["dedup_verdict"]),
+    "review": (None, "review", ["review_verdict"]),
+    "clean": "hook:clean",
+    "harden": "hook:harden",
+    "qa": "hook:qa",
+}
+
+
+def gate_line(c, n):
+    """La commande qui clôt l'étape n."""
+    key, nm = n["key"], c.name
+    if key in (None, "done", "split"):
+        return None
+    if key in ("red", "green"):
+        return (f"au rapport de chaque moitié : pipeline.sh join {nm} {key} --after data|presentation "
+                "(attend aussi l'autre moitié, puis joue le gate complet)")
+    if key == "spec":
+        return (f"au rapport de Sophie : pipeline.sh next {nm} --after spec_lint ; de Camille : pipeline.sh next {nm} "
+                f"--after spec_review, puis gauntlet.sh spec_review_verdict {nm} ; scénarios validés : "
+                f"pipeline.sh gate {nm} spec, puis pipeline.sh advance {nm} spec")
+    if key == "cadrage":
+        return f"cadrage validé : pipeline.sh gate {nm} cadrage size=<S|M|L> package=<chemin>, puis pipeline.sh advance {nm} cadrage"
+    if key == "dedup":
+        return (f"gauntlet.sh dedup_candidates {nm} ; aucun candidat : pipeline.sh pass {nm} dedup ; sinon, au rapport "
+                f"de Denis : pipeline.sh advance {nm} dedup")
+    if key == "evidence":
+        return f"pipeline.sh pass {nm} evidence (fin du pipeline, voir l'étape)"
+    if key.startswith("hg."):
+        return f"point d'étape : pipeline.sh gate {nm} {key[3:]} à la réponse de Thibault (voir l'étape)"
+    gate = ADVANCE.get(key)
+    if gate is None:
+        return None
+    who = LAUNCH.get(key, [("l'agent",)])[0][0]
+    if isinstance(gate, str):
+        return f"au rapport de {who} : pipeline.sh advance {nm} {key} (attend le verdict de son hook, puis la suite)"
+    return f"au rapport de {who} : pipeline.sh advance {nm} {key} (joue {', '.join(gate[2])}, pass si vert, puis la suite)"
+
+
 AFTER_WAIT = int(os.environ.get("PIPELINE_AFTER_WAIT", "30"))   # secondes laissées au hook de fin d'un agent pour démarrer après son rapport
 # Budget d'un appel `--after` : il tient dans un appel Bash (timeout 600 s). Au-delà, exit 4 et l'orchestrateur
 # relance la même commande, dans le même tour.
@@ -358,9 +577,17 @@ def wait_agents(c, profiles, missing_too=False):
 
 
 def cmd_next(c, args):
+    """next <nom> [--json] [--after <profil>] [--full] : l'étape à jouer, le texte utile de son step, les prompts de
+    lancement remplis et la commande qui la clôt. Au rapport d'un agent (--after), le texte du step n'est réimprimé
+    que si l'étape a changé : il est déjà dans la conversation (--full le force)."""
     args, after = pop_after(args)
     if wait_hooks(c, after):
         wait_agents(c, [after])
+    show_next(c, args, after, shown=bool(after and c.p) and step_shown(profile_keys(after), next_step(c.p)))
+
+
+def show_next(c, args, after=None, shown=False):
+    """Imprime l'étape suivante (texte, ou --json). shown : son texte de step est déjà dans la conversation."""
     n = next_step(c.p)
     attempts = (c.p.get("attempts") or {})
     profile = n["key"] if n["key"] and not n["key"].startswith("hg.") else None
@@ -371,14 +598,17 @@ def cmd_next(c, args):
         "attempts": attempts.get(profile) if profile else None,
         "loops": c.p.get("loops") or {},
         "inputs": inputs(c) if c.p else {},
+        "gate": gate_line(c, n),
+        "launch": launches(c, n["key"]) if c.p else [],
     }
     if "--json" in args:
         print(json.dumps(info, ensure_ascii=False, indent=2))
         return
     print(f"étape     : {n['step']} — {n['title']}")
-    if info["step_file"]:
-        extra = "".join(f", puis {os.path.join(STEPS_DIR, f)}" for f in n.get("extra_files", []))
-        print(f"lis       : {info['step_file']}{extra}")
+    texts = step_text(n)
+    for path, ids, _ in texts:
+        where = f"§{', §'.join(ids)}" if ids else "en entier"
+        print(f"step      : {path} ({where}, " + ("déjà affiché plus haut ; --full pour le réafficher)" if shown else "ci-dessous)"))
     print(f"agent     : {n['agent']}")
     if c.p:
         print(f"gabarit   : {c.size} · mode : {c.p.get('mode')} · package : {c.p.get('package')}")
@@ -419,6 +649,67 @@ def cmd_next(c, args):
         print(f"entrée    : {k} = {v}")
     if c.p.get("waiting"):
         print(f"attente   : {c.p['waiting']} (depuis {c.p.get('waiting_at')})")
+    if info["gate"]:
+        print(f"clôture   : {info['gate']}")
+    for l_ in info["launch"]:
+        print(f"\n--- prompt de {l_['agent']} (subagent_type {l_['subagent_type']}) : la base, que l'étape complète "
+              "dans ses cas (relance, mode correction) ---")
+        print(l_["prompt"])
+    if not shown or "--full" in args:
+        for path, ids, text in texts:
+            print(f"\n--- {os.path.basename(path)}" + (f" (§{', §'.join(ids)})" if ids else "") + " ---")
+            print(text)
+
+
+def cmd_advance(c, args):
+    """advance <nom> <étape> : clôt l'étape au rapport de son agent, puis imprime la suivante comme next.
+    Étape jugée par le hook de son agent : attend son verdict (next --after). Étape jugée par un gauntlet ou un point
+    d'étape : vérifie le point d'étape, attend le hook de l'agent, joue les profils, et pass si tout est vert. Rouge :
+    sortie 1, rien n'est écrit, l'étape dit la boucle."""
+    if not args or args[0] not in ADVANCE:
+        die(f"usage : advance <nom> <étape> ({', '.join(ADVANCE)}) ; red|green : join ; point d'étape : gate")
+    key = args[0]
+    keys = [k for k, *_ in ORDER]
+    cur = next_step(c.p)["key"]
+    if cur in keys and keys.index(key) > keys.index(cur):
+        die(f"advance {key} : la feature est à l'étape {cur}, pas encore à {key} — pipeline.sh next {c.name}")
+    gate = ADVANCE[key]
+    global _T0
+    _T0 = time_now()
+    if isinstance(gate, str):
+        profile = gate.split(":", 1)[1]
+        if wait_hooks(c, profile):
+            wait_agents(c, [profile])
+        if key == "contracts_draft":
+            cmd_after_architect(c, [])
+            c.reload()
+        return show_next(c, [], after=profile, shown=step_shown([key], next_step(c.p)))
+    point, hook, profiles = gate
+    if point and not (c.p.get("human_gates") or {}).get(point):
+        die(f"advance {key} : point d'étape « {point} » pas posé — pipeline.sh gate {c.name} {point} à la réponse de "
+            "Thibault, avant advance", code=1)
+    if hook:
+        if wait_hooks(c, hook):
+            wait_agents(c, [hook])
+        st = _status((c.p.get("stages") or {}).get(hook))
+        if st != "PASSED":
+            die(f"advance {key} : le hook de l'agent a laissé {hook} = {st or 'aucun verdict'} — "
+                f"{'point imprévu, Thibault décide' if st == 'FAILED' else 'voir l’étape'} ; rien n'est écrit", code=1)
+    gauntlet = os.path.join(SCRIPTS_DIR, "gauntlet.sh")
+    for profile in profiles:
+        r = subprocess.run(["bash", gauntlet, profile, c.name], cwd=c.root, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            print("\n".join(r.stdout.strip().splitlines()[-12:]))
+            log = _rel(c, os.path.join(c.dir, ".gauntlet", f"last_{profile}.log"))
+            print(f"{profile} rouge — stages.{key} inchangé ; la boucle est dans l'étape (log : {log})")
+            sys.exit(1)
+        print(f"{profile} vert")
+    c.reload()
+    c.p.setdefault("stages", {})[key] = {"status": "PASSED", "at": now()}
+    c.save()
+    print(f"stages.{key} = PASSED\n")
+    show_next(c, [], shown=step_shown([key], next_step(c.p)))
 
 
 def cmd_status(c, args):
@@ -1804,7 +2095,7 @@ def record_refreeze(c, sha_key, files, cause, stage, what):
 
 
 COMMANDS = {
-    "next": cmd_next, "status": cmd_status, "init": cmd_init, "size": cmd_size, "pass": cmd_pass, "join": cmd_join,
+    "next": cmd_next, "advance": cmd_advance, "status": cmd_status, "init": cmd_init, "size": cmd_size, "pass": cmd_pass, "join": cmd_join,
     "skip": cmd_skip, "gate": cmd_gate, "loop": cmd_loop, "debt": cmd_debt, "accept": cmd_accept, "set": cmd_set_closed, "extra": cmd_extra, "ask": cmd_ask, "recap": cmd_recap,
     "split": cmd_split, "suggestion": cmd_suggestion, "suspect": cmd_suspect, "issue": cmd_issue, "outcome": cmd_outcome,
     "accept-entry": cmd_accept_entry, "watchdog-cron": cmd_watchdog_cron, "pass-base": cmd_pass_base,

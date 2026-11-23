@@ -46,15 +46,26 @@ comptabilité de `pipeline.json` sont tenus par un script, pas par toi.
 1. **`~/.claude/scripts/pipeline.sh next <nom>`** (depuis le worktree ; sans worktree ni
    `pipeline.json`, il renvoie l'étape 0). Il décide, à partir de `pipeline.json`, l'étape à jouer
    (ordre de reprise, étapes `PASSED` ou `SKIPPED` sautées, `stages.contracts` antérieur aux contrats
-   de Thibault ignoré, feature découpée en L), le fichier d'étape à lire, l'agent, le gabarit, et les entrées à
-   passer (chemins existants, `contracts.sha`, `contracts.files`, `tests_freeze_sha`, graphe). Ne
-   recalcule rien de tout ça toi-même.
-2. **Lis le fichier d'étape qu'il indique**, en entier, puis exécute l'étape. Un renvoi vers une autre
-   étape (« Réédition plus tard » de 1e, « Contrat manquant » de 3, « Rejeu » de 0) : lis la section
-   citée dans son fichier, `steps/<étape>_*.md`. Gabarits et reclassement :
-   `~/.claude/pipeline/feature/gabarits.md`, à lire en 0b, en 1e et à chaque reclassement.
+   de Thibault ignoré, feature découpée en L), l'agent, le gabarit, les entrées (chemins existants,
+   `contracts.sha`, `contracts.files`, `tests_freeze_sha`, graphe), et en un seul appel tout ce qu'il faut
+   pour l'étape : **le texte de son step** (les sections de l'étape, ci-dessous dans sa sortie), **le prompt
+   de lancement rempli** de chaque agent (racine, prénom, feature, package, chemins) et la ligne
+   **`clôture`**, la commande à lancer au rapport de l'agent. Ne recalcule rien de tout ça toi-même, et ne
+   lance ni `status` ni `--help` pour le retrouver.
+2. **Exécute l'étape d'après le texte du step que `next` a imprimé**, sans relire le fichier. Le prompt
+   imprimé est la base : l'étape dit ce qu'il faut y ajouter dans ses cas (relance, mode correction, mode
+   ciblé, gabarit S). Un renvoi vers une autre étape (« Réédition plus tard » de 1e, « Contrat manquant »
+   de 3, « Rejeu » de 0) : lis la section citée dans son fichier, `steps/<étape>_*.md`. Gabarits et
+   reclassement : `~/.claude/pipeline/feature/gabarits.md`, à lire en 0b, en 1e et à chaque reclassement.
+   **Au rapport de l'agent, la commande de `clôture`** : `pipeline.sh advance <nom> <étape>` attend son
+   hook, joue le verdict de l'étape s'il y en a un (`review_verdict`, `tests_review_verdict`,
+   `dedup_verdict`, `spec_lint`) ou vérifie le point d'étape (cadrage, spec), fait `pass` si c'est vert, et
+   imprime l'étape suivante comme `next` : un appel au lieu de quatre (`next --after`, le verdict, `pass`,
+   `next`). Rouge : exit 1, rien d'écrit, la boucle est dans l'étape. Étapes 3 et 4 : `join … --after
+   <moitié>`. Au rapport d'un agent dont l'étape continue (Sophie puis Camille), `next --after` ne réimprime
+   pas le step, déjà plus haut (`--full` le force).
 3. **Toute écriture de `pipeline.json` passe par `pipeline.sh`.** Tu n'édites jamais le fichier à la
-   main : `pass`, `skip`, `join` (étapes 3 et 4 : gate complet après les deux moitiés), `gate`, `size`, `loop`, `debt`, `accept`, `accept-entry`, `suggestion`,
+   main : `advance` (verdict puis `pass`), `pass`, `skip`, `join` (étapes 3 et 4 : gate complet après les deux moitiés), `gate`, `size`, `loop`, `debt`, `accept`, `accept-entry`, `suggestion`,
    `suspect`, `issue`, `outcome`, `watchdog-cron`, `pass-base`, `set` (liste fermée de clés rares, valeur validée ; une
    clé qui a sa commande est refusée), `after-architect`, `replay` (un gate rejoué à la main
    réécrit le stage de son agent),
