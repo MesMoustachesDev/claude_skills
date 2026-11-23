@@ -226,13 +226,27 @@ def test_files(tdir: Path, kotlin: bool):
     return sorted(p for p in tdir.rglob('*.kt') if tdir.name == 'androidTest' or re.search(r'Tests?\.kt$', p.name))
 
 
+def show_at(root: Path, rev: str, rel: str) -> str:
+    """Contenu de <rel> à <rev>, '' s'il n'existait pas. Un fichier dans un sous-module se lit dans le
+    sous-module, au commit qu'il avait à <rev> : `git show <rev>:<rel>` ne voit pas dans un sous-module,
+    et tous ses tests compteraient sinon comme écrits."""
+    run = subprocess.run(['git', 'show', f'{rev}:{rel}'], cwd=root, capture_output=True, text=True)
+    if run.returncode == 0:
+        return run.stdout
+    parts = rel.split('/')
+    for i in range(1, len(parts)):
+        sub = '/'.join(parts[:i])
+        tree = subprocess.run(['git', 'ls-tree', rev, '--', sub], cwd=root, capture_output=True, text=True)
+        fields = tree.stdout.split()
+        if tree.returncode == 0 and len(fields) >= 3 and fields[0] == '160000':  # gitlink : un sous-module
+            return show_at(root / sub, fields[2], '/'.join(parts[i:]))
+    return ''
+
+
 def written(root: Path, package: str, base: str) -> set[tuple[str, str]]:
     """(fichier, nom normalisé) des tests et scénarios du package, moins ceux qui existaient à <base>."""
     def at_base(rel: str) -> str:
-        if not base:
-            return ''
-        run = subprocess.run(['git', 'show', f'{base}:{rel}'], cwd=root, capture_output=True, text=True)
-        return run.stdout if run.returncode == 0 else ''
+        return '' if not base else show_at(root, base, rel)
 
     def scenarios(text: str) -> set[str]:
         return {norm(m.group(1)) for m in map(SCENARIO.match, text.splitlines()) if m}
