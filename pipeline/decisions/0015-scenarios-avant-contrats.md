@@ -2,7 +2,8 @@
 
 Statut : acceptée (2026-11-12), amendée le 2026-11-16 (tests cassés par le brouillon, plus bas) et le
 2026-11-23 (étapes 1 et 1b sans le package, mode create)
-Où elle vit : `scripts/pipeline/pipeline.py` (`ORDER`, `state_of`, `after-architect`, `reached`, `replay`) ·
+Où elle vit : `scripts/pipeline/pipeline.py` (`ORDER`, `state_of`, `after-architect`, `reached`, `replay`,
+`compute_contract_files`) ·
 `scripts/gauntlet.sh` et `tests_to_realign` (`scripts/gauntlet/lib.sh`) · `PRE_SCAFFOLD_TARGETS` (`scripts/gauntlet/lib.sh`) ·
 `hooks/pipeline-gate.sh` · `hooks/pipeline-restrict-writes.sh` (zones avant le scaffold) · `pipeline/feature/steps/1_spec.md`,
 `1c_contracts_draft.md`, `1d_dedup.md`, `1e_contracts.md`, `1f_spec_contracts.md` · `commands/feature.md`
@@ -98,3 +99,18 @@ qu'après un `mkdir` du package à la main.
   `spec_review.md` et `spec_review.json`, rien d'autre). Les agents d'après les contrats restent refusés.
 - Test : `scripts/gauntlet/tests/test_create_before_scaffold.sh`. On ne crée jamais le dossier du package à la
   main pour débloquer ces étapes : il fausserait le scaffold d'Arthur.
+
+## Amendement du 2026-11-23 : les contrats posés hors du package sont des contrats
+
+Vécu sur un run en mode create : Arthur pose en 1c une interface de repository, une entité et un use case dans le
+`domain/` d'un package partagé, ouvert par `pipeline.sh extra`. `contracts.files` ne les listait pas : seul le
+package de la feature était parcouru, et les autres fichiers n'y entraient qu'en mode extend (`contracts.edited`).
+Le panneau ne les montrait pas en 1e, et ils n'étaient pas protégés comme contrats de Thibault.
+
+- **`contracts.files`** (`compute_contract_files`) = les fichiers modifiés depuis la merge-base qui suivent les
+  `contract_globs` du langage, sous le code du package **et sous celui de chaque package de `writes_extra`**
+  (`pipeline.json` et `writes.extra` du projet), pourvu que le fichier soit dans la zone ouverte ; en create comme
+  en extend. Plus `contracts.edited` en extend, comme avant.
+- Un package d'un autre repo (submodule) sans branche de base : diff depuis `HEAD` (le travail non commité).
+- Une feature en cours se recalcule par `pipeline.sh contracts-files <nom>`.
+- Test : `scripts/gauntlet/tests/test_contracts_outside_package.sh`.

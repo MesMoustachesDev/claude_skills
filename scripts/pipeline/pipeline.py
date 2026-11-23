@@ -1890,13 +1890,16 @@ def repo_of(c, rel_path):
     return top, "" if prefix == "." else prefix + "/"
 
 
-def merge_base(c, cwd):
+def merge_base(c, cwd, required=True):
+    """Merge-base de HEAD avec la branche de base ; sans required, None quand elle manque (submodule sans develop)."""
     base = c.base()
     for ref in (f"origin/{base}", base):
         mb = git("merge-base", "HEAD", ref, cwd=cwd, check=False)
         if mb:
             return mb
-    die(f"merge-base introuvable avec {base}")
+    if required:
+        die(f"merge-base introuvable avec {base}")
+    return None
 
 
 def changed_files(c, rel_dir, since):
@@ -1909,15 +1912,23 @@ def changed_files(c, rel_dir, since):
 
 
 def compute_contract_files(c):
-    """Fichiers du package modifiés depuis la base qui suivent contract_globs, plus ceux que Thibault a édités en
-    mode extend (contracts.edited) : une interface existante hors domain/, un fichier d'events d'un autre package."""
-    globs = contract_globs(c)
-    top, _ = repo_of(c, c.package)
-    since = merge_base(c, top)
-    files = [f for d in src_dirs(c, c.package) for f in changed_files(c, f"{c.package}/{d}", since)
-             if os.path.isfile(os.path.join(c.root, f))]
+    """Fichiers modifiés depuis la base qui suivent contract_globs : ceux du package, et ceux des packages de
+    writes_extra (la feature et le projet) restés dans la zone ouverte — un contrat posé dans core/lib/…/domain/ en
+    est un, en create comme en extend. Plus ceux que Thibault a édités en mode extend (contracts.edited) : une
+    interface existante hors domain/, un fichier d'events d'un autre package."""
+    files = set()
+    for pkg in [c.package] + extra_packages(c):
+        globs = stack_list(c, "contract_globs", pkg)
+        top, _ = repo_of(c, pkg)
+        since = merge_base(c, top, required=pkg == c.package) or "HEAD"
+        for d in src_dirs(c, pkg):
+            for f in changed_files(c, f"{pkg}/{d}", since):
+                if not os.path.isfile(os.path.join(c.root, f)) or not any(fnmatch.fnmatch(f, g) for g in globs):
+                    continue
+                if pkg == c.package or in_writes_extra(c, f):
+                    files.add(f)
     edited = [f for f in (c.p.get("contracts") or {}).get("edited") or [] if os.path.isfile(os.path.join(c.root, f))]
-    return sorted({f for f in files if any(fnmatch.fnmatch(f, g) for g in globs)} | set(edited))
+    return sorted(files | set(edited))
 
 
 def edited_contracts(c, files):
@@ -1947,12 +1958,12 @@ def allowed_for_commit(c, f):
     roots = set(stack_list(c, "manifests", c.package))
     if app and app != ".":
         roots |= {f"{app}/{m}" for m in roots}
-    if f.startswith(c.package + "/") or f in roots:
-        return True
-    for g in c.writes_extra:
-        if fnmatch.fnmatch(f, g) or (g.endswith("/**") and f.startswith(g[:-2])):
-            return True
-    return False
+    return f.startswith(c.package + "/") or f in roots or in_writes_extra(c, f)
+
+
+def in_writes_extra(c, f):
+    """f est dans une zone de writes_extra (config du projet ou cette feature)."""
+    return any(fnmatch.fnmatch(f, g) or (g.endswith("/**") and f.startswith(g[:-2])) for g in c.writes_extra)
 
 
 def commit(c, files, message, allow_empty=False):

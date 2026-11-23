@@ -46,7 +46,8 @@ assertion ». Son hook joue `analyze` et n'écrit aucun stage. Brouillon `FAILED
 `pipeline.sh commit-contracts <nom> draft` : commit `chore(<nom>): contracts draft (Arthur)` sur les
 seuls fichiers du package, du manifeste racine et de `writes.extra` touchés, puis `contracts.draft_sha`
 et `contracts.files`, la liste des fichiers de contrats (diff depuis la merge-base sous
-le code du package, filtré sur les `contract_globs` du langage : `stack.sh get contract_globs <package>`). **`contracts.files` est la
+le code du package **et sous celui des packages de `writes_extra`** — la feature et le projet, restés dans la zone
+ouverte —, filtré sur les `contract_globs` du langage : `stack.sh get contract_globs <package>`). **`contracts.files` est la
 définition des contrats de Thibault** pour tous les agents : un fichier qu'il n'a pas modifié est
 aussi le sien.
 
