@@ -173,4 +173,12 @@ for i in $(seq 1 10); do
 done
 check '[.attempts | keys[] | select(startswith("g"))] | length' 10 "10 attempts du hook gardés"
 check '.debt|length' 12 "10 dettes ajoutées"
+echo "config du projet : nouvel emplacement, sinon l'ancien (ADR 0008)"
+cfg() { (cd "$R" && python3 -c "import sys; sys.path[:0]=['$TESTS_DIR/../../fix', '$TESTS_DIR/../../pipeline']; import steps; print(steps.Fix('crash').cfg_file)"); }
+NEW="$R/.claude/pipeline/feature_pipeline.md"; OLD="$R/.claude/rules/feature_pipeline.md"
+mkdir -p "$(dirname "$NEW")" "$(dirname "$OLD")"; rm -f "$NEW"; echo old > "$OLD"
+case "$(cfg)" in */.claude/rules/feature_pipeline.md) _pass "projet pas migré : Fix lit l'ancien emplacement" ;; *) _fail "projet pas migré : Fix lit $(cfg)" ;; esac
+echo new > "$NEW"
+case "$(cfg)" in */.claude/pipeline/feature_pipeline.md) _pass "les deux : Fix lit .claude/pipeline/feature_pipeline.md" ;; *) _fail "les deux : Fix lit $(cfg)" ;; esac
+rm -f "$NEW" "$OLD"
 finish

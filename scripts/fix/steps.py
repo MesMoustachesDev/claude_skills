@@ -47,7 +47,7 @@ class Fix(pl.Ctx):
         self.root = pl.git("rev-parse", "--show-toplevel", check=False) or die("pas dans un repo git")
         self.dir = os.path.join(self.root, ".claude", "fixes", name)
         self.path = os.path.join(self.dir, "fix.json")
-        self.cfg_file = os.path.join(self.root, ".claude", "rules", "feature_pipeline.md")
+        self.cfg_file = pl.project_cfg_file(self.root)   # nouvel emplacement, sinon l'ancien (ADR 0008)
         if must_exist and not os.path.isfile(self.path):
             die(f"fix.json absent : {self.path}")
         self.reload()

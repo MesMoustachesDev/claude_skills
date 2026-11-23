@@ -24,7 +24,6 @@ def main(args):
         print(__doc__)
         sys.exit(0 if args else 2)
     fx = fix_steps.Fix(args[0])
-    fx.cfg_file = pl.project_cfg_file(fx.root)   # watchdog.minutes : config du projet, ancien ou nouvel emplacement
     v = pl.watchdog_verdict(fx, lambda: fix_steps.steps(fx)[1], FIX_WATCH)
     pl.watchdog_report(fx, v, FIX_WATCH, args)
 
