@@ -20,7 +20,7 @@ case "$cmd" in
   sheet)
     v="$2"; a="$3"; d="$4"; fps="$5"; out="$6"
     n=$(python3 -c "import math;print(max(1,math.ceil($d*$fps)))"); cols=$(( n < 16 ? n : 16 )); rows=$(( (n + cols - 1) / cols ))
-    "$FF" -y -loglevel error -ss "$a" -i "$v" -t "$d" -vf "fps=$fps,scale=150:-1,drawtext=fontfile=$FONT:text='%{eif\:t+$a\:d}.%{eif\:mod((t+$a)*10\,10)\:d}':x=4:y=h-28:fontsize=22:fontcolor=red:box=1:boxcolor=white,tile=${cols}x${rows}" -frames:v 1 "$out"
+    "$FF" -y -loglevel error -i "$v" -ss "$a" -t "$d" -vf "fps=$fps,scale=150:-1,drawtext=fontfile=$FONT:text='%{eif\:t\:d}.%{eif\:mod(t*10\,10)\:d}':x=4:y=h-28:fontsize=22:fontcolor=red:box=1:boxcolor=white,tile=${cols}x${rows}" -frames:v 1 "$out"
     echo "$out ($n images, de $a s à $(python3 -c "print($a+$d)") s)"
     ;;
   cut)

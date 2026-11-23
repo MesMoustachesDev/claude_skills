@@ -56,7 +56,8 @@ Montre le storyboard à Thibault et attends son accord avant de filmer.
    (tap, swipe, screenshot pour savoir où taper). Gestes lents et nets : ce sont les images de la pub.
    Fais défiler doucement (swipe d'au moins 0,8 s) là où la vidéo doit montrer une liste.
 5. Fenêtres de consentement : choisis toujours l'option qui refuse. Notifications, avis, permission :
-   « Pas maintenant ». Ces passages seront coupés au montage.
+   « Pas maintenant ». **Aucun de ces encarts n'apparaît dans la vidéo**, même une demi-seconde : ils cassent
+   le rythme. Coupe avant qu'il s'ouvre, reprends après sa fermeture, et vérifie la dernière image de chaque plan.
 6. Connexion : n'entre jamais un mot de passe ni le compte de Thibault. Passe par le mode invité ou le
    parcours de bienvenue de l'app ; si le parcours exige un compte, arrête-toi et demande-lui comment faire.
 7. `scripts/sim.sh rec-stop <dossier>/rec.mov`, puis `scripts/sim.sh off <udid>` à la fin.
