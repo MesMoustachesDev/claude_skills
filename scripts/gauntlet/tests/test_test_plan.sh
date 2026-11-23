@@ -2,7 +2,7 @@
 # Repro — test_plan : la liste décidée avant les tests. Refusée si un item de la spec n'est ni prouvé ni
 # écarté, si un scénario n'a pas son test d'acceptation, si un test ne prouve rien ou est mal formé.
 # test_plan_match (gate red) : un test écrit hors liste, ou prévu et pas écrit, rougit ; les tests qui
-# existaient sur develop ne comptent pas.
+# existaient sur develop ne comptent pas ; un nom coupé en littéraux adjacents sur plusieurs lignes se lit en entier.
 source "$(dirname "$0")/fixture.sh"
 need_fvm
 
@@ -116,6 +116,18 @@ void main() {
 DART
 run_g "$R" test_plan_match x
 expect_rc 0 "conforme (le test de develop ne compte pas)"
+
+echo "test_plan_match — un nom coupé en littéraux adjacents se lit en entier"
+cat > "$R/$T" <<'DART'
+void main() {
+  test(
+      'skips an item '
+      "without name", () {});
+}
+DART
+run_g "$R" test_plan_match x
+expect_rc 0 "conforme : 'a ' 'b' est le nom 'a b', comme Dart le lit"
+expect_no_out "skips an item —" "pas de nom tronqué à la première ligne"
 
 echo "test_plan_match — un test hors liste, un test manquant"
 cat >> "$R/$P/test/src/data/old_test.dart" <<'DART'

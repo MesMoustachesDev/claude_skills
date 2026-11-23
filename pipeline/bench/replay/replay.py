@@ -6,10 +6,15 @@ un ou plusieurs modèles, et juge chaque passe par ce qu'on sait déjà de la fe
     pipeline/bench/replay/replay.py --case report_port --stage red --model sonnet
     pipeline/bench/replay/replay.py --stage review --dry      # prépare, joue le juge sans agent
     pipeline/bench/replay/replay.py --stage repro --stage fix --stage fix_review   # les cas /fix
+    pipeline/bench/replay/replay.py --plans   # chaque cas a sa liste de tests, et elle est la vraie suite
 
 Une passe : worktree détaché du dépôt au commit où l'étape commençait (`cases.json`), avec
 `.claude/features/<nom>/` tel qu'à la fin de la feature, moins ce que l'étape et les suivantes ont
-produit, et `pipeline.json` remis à cette étape. Les règles du projet (`.claude/rules/`) sont celles
+produit, et `pipeline.json` remis à cette étape. Théo écrit « exactement les tests de `tests_plan.json` » (étape 3a) :
+un cas d'avant 3a n'en a pas dans `docs`, il prend celui de `~/.claude-local/bench/plans/<cas>/tests_plan.json`, tiré
+de la suite réellement gelée (sans lui, la passe red s'arrête sans rien écrire : campagne du 2026-11-23). Un cas
+red sans liste refuse la campagne avant toute passe ; `--plans` vérifie que chaque liste se décode contre la spec du
+cas et que la vraie suite (tests du commit `green.frozen` ajoutés depuis `red.start`) passe `test_plan_match`. Les règles du projet (`.claude/rules/`) sont celles
 de develop aujourd'hui : on mesure le pipeline actuel. L'agent est lancé comme l'orchestrateur le
 lance (prompt des steps de /feature, « Racine : <worktree> »), avec ses hooks : son gate de fin
 tourne, ses tentatives se comptent dans pipeline.json.
@@ -65,9 +70,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import skills as preloaded  # noqa: E402  (pipeline/bench/skills.py)
 
-LOCAL = Path.home() / '.claude-local' / 'bench'
+LOCAL = Path(os.environ.get('REPLAY_LOCAL') or Path.home() / '.claude-local' / 'bench')
 CASES = LOCAL / 'cases.json'
+# Listes de tests des cas d'avant l'étape 3a : elles nomment les fichiers du projet, donc hors du repo.
+PLANS = LOCAL / 'plans'
 CLAUDE = HERE.parent.parent.parent
+sys.path.insert(0, str(CLAUDE / 'scripts' / 'gauntlet'))
+import test_plan  # noqa: E402  (scripts/gauntlet/test_plan.py, le gate test_plan_match)
 GAUNTLET = CLAUDE / 'scripts' / 'gauntlet.sh'
 FIX_GAUNTLET = CLAUDE / 'scripts' / 'fix_gauntlet.sh'
 FEATURE_STAGES = {'red': 'feature-test-writer', 'green': 'feature-implementer', 'review': 'feature-reviewer'}
@@ -185,6 +194,64 @@ def project_rules(repo: Path) -> list:
     return [d for d in ('.claude/rules', '.claude/pipeline') if ok(d)]
 
 
+def plan_source(repo: Path, name: str, case: dict) -> str | None:
+    """D'où vient la liste de tests du cas : 'docs' si la feature est passée par l'étape 3a, sinon le fichier de
+    PLANS, sinon None."""
+    rel = f".claude/features/{name}/tests_plan.json"
+    if subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f"{case['docs']}:{rel}"],
+                      capture_output=True).returncode == 0:
+        return 'docs'
+    local = PLANS / name / 'tests_plan.json'
+    return str(local) if local.is_file() else None
+
+
+def without_plan(repo: Path, cases: dict, names: list[str]) -> list[str]:
+    """Les cas red (features) qui n'ont pas de liste de tests."""
+    return [n for n in names if n in cases['features'] and 'red' in cases['features'][n]
+            and plan_source(repo, n, cases['features'][n]) is None]
+
+
+def check_plans(repo: Path, cases: dict, names: list[str]) -> int:
+    """Chaque cas red a sa liste, elle se décode contre la spec du cas, et la vraie suite gelée la remplit : la
+    passe red juge l'agent, pas une liste fausse. Sans agent ni pub get."""
+    bad = 0
+    for name in [n for n in names if n in cases['features'] and 'red' in cases['features'][n]]:
+        case = cases['features'][name]
+        src = plan_source(repo, name, case)
+        if src is None:
+            print(f'✗ {name} : pas de tests_plan.json (ni dans docs, ni dans {PLANS / name})')
+            bad += 1
+            continue
+        raw = (git(repo, 'show', f"{case['docs']}:.claude/features/{name}/tests_plan.json") if src == 'docs'
+               else Path(src).read_text())
+        spec = git(repo, 'show', f"{case['docs']}:.claude/features/{name}/spec.md")
+        try:
+            tests, _ = test_plan.decode(raw, {i['id'] for i in test_plan.items(spec)}, case['package'])
+        except (ValueError, json.JSONDecodeError) as e:
+            print(f'✗ {name} : liste refusée ({e})')
+            bad += 1
+            continue
+        frozen = case.get('green', {}).get('frozen') or case['red']['impl']
+        wt = Path(tempfile.mkdtemp(prefix=f'replay-plan-{name[:20]}-'))
+        wt.rmdir()
+        git(repo, 'worktree', 'add', '--detach', str(wt), frozen)
+        try:
+            have = test_plan.written(wt, case['package'], case['red']['start'])
+        finally:
+            sh(['git', '-C', str(repo), 'worktree', 'remove', '--force', str(wt)])
+        planned = {(t['file'], test_plan.norm(t['name'])) for t in tests}
+        gaps = [f'prévu, pas dans la vraie suite : {f} — {n}' for f, n in sorted(planned - have)]
+        gaps += [f'dans la vraie suite, pas prévu : {f} — {n}' for f, n in sorted(have - planned)]
+        if gaps:
+            print(f'✗ {name} : la liste n\'est pas la vraie suite ({len(gaps)} écart(s))')
+            for g in gaps[:10]:
+                print(f'    {g}')
+            bad += 1
+        else:
+            print(f'✓ {name} : {len(tests)} tests ({"docs" if src == "docs" else "plans/"}), = la vraie suite gelée')
+    return 1 if bad else 0
+
+
 def prepare(repo: Path, name: str, case: dict, stage: str) -> Path:
     if stage in FIX_STAGES:
         return prepare_fix(repo, name, case, stage)
@@ -197,6 +264,12 @@ def prepare(repo: Path, name: str, case: dict, stage: str) -> Path:
     extract(repo, wt, case['docs'], feat)
     extract(repo, wt, 'develop', *project_rules(repo))
     fdir = wt / feat
+    if not (fdir / 'tests_plan.json').exists():
+        src = plan_source(repo, name, case)
+        if src is None and stage == 'red':
+            raise RuntimeError(f'pas de tests_plan.json pour {name} : {PLANS / name}/tests_plan.json')
+        if src:
+            shutil.copy(src, fdir / 'tests_plan.json')
     for rel in PRODUCED[stage] + LATER:
         target = fdir / rel
         if target.is_dir():
@@ -579,6 +652,8 @@ def main() -> int:
     parser.add_argument('--mutation', action='store_true', help='red : score de mutation (long)')
     parser.add_argument('--keep', action='store_true', help='garde les worktrees')
     parser.add_argument('--dry', action='store_true', help='prépare et juge sans agent')
+    parser.add_argument('--plans', action='store_true',
+                        help="vérifie la liste de tests de chaque cas red (présente, valide, = la vraie suite), sans agent")
     parser.add_argument('--label', default='')
     args = parser.parse_args()
 
@@ -586,6 +661,14 @@ def main() -> int:
     cases = json.loads(CASES.read_text())
     repo = Path(os.path.expanduser(cases['repo']))
     models = args.model or ['sonnet']
+    if args.plans:
+        return check_plans(repo, cases, args.case or list(cases['features']))
+    if 'red' in (args.stage or ['red']):
+        # Sans liste, Théo s'arrête sans rien écrire : refusé avant toute passe, payante ou non.
+        missing = without_plan(repo, cases, args.case or list(cases['features']))
+        if missing:
+            print(f"cas red sans tests_plan.json : {', '.join(missing)} — à poser dans {PLANS}/<cas>/ (replay.py --plans)")
+            return 2
     if not args.dry:
         check = sh([sys.executable, str(CLAUDE / 'scripts' / 'claude_inventory.py'), *sum((['--model', m] for m in models), [])])
         if check.returncode:
