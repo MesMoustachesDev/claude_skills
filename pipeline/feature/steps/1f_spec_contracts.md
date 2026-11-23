@@ -17,7 +17,8 @@ marque le jeton `<!-- spec_lint: ignore <jeton> -->`. Elle revient quand `spec_l
 complète** (clés, symboles, `Classe.membre` : `human_gates.contracts` est posé).
 
 À son retour : `diff -u .spec_prev.md spec.md > spec.diff`.
-- **Aucun contrat à revoir** → `pipeline.sh pass <nom> spec_contracts`, une ligne à Thibault (« §5
+- **Aucun contrat à revoir** → `pipeline.sh advance <nom> spec_contracts` (rejoue `spec_lint`, pass si vert, puis
+  l'étape suivante), une ligne à Thibault (« §5
   rattachée : <n> contrats, <n> clés alignées ») et le `spec.diff` s'il touche autre chose que §5. Pas de
   point d'étape.
 - **Contrats à revoir** → un `AskUserQuestion`, une question par contrat, précédée dans ton message de
@@ -26,7 +27,7 @@ complète** (clés, symboles, `Classe.membre` : `human_gates.contracts` est pos�
   s'adapte » (relance Sophie en « mode correction » sur §4 avec la consigne, puis Camille en **mode
   ciblé** sur `spec.diff`, `pipeline.sh loop <nom> spec` avant ; le scénario modifié se montre à Thibault
   avant `pass`) / « Accepter : <raison> » (`pipeline.sh accept <nom> spec_contracts "<raison>"`). Une
-  fois chacun tranché et `spec_lint` vert : `pipeline.sh pass <nom> spec_contracts`.
+  fois chacun tranché : `pipeline.sh advance <nom> spec_contracts` (rejoue `spec_lint`, pass si vert).
 
 « scénarios validés le <date> » devient « validée le <date> » dans l'en-tête de la spec.
 

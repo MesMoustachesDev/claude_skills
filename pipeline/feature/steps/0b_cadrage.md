@@ -80,7 +80,7 @@ contrats de Thibault, puis la spec, détaillent le *comment*.
    annoncé avec ses mesures et ce qu'il change (règle du dev, bloc « ce que tu tranches sans lui ») — et, seulement si le cadrage propose une vraie alternative, « Package » (la proposition, puis
    l'alternative, chacune avec ce qu'elle change). Oui → `size`, `size_reason` (les mesures, une
    ligne), `package` et `mode` si le package a changé : `pipeline.sh size <nom> <S|M|L> "<mesures>"`,
-   `pipeline.sh gate <nom> cadrage size=<S|M|L> package=<chemin>`, `pipeline.sh pass <nom> cadrage`. Le package et les dépendances validés iront en §9 au statut
+   `pipeline.sh gate <nom> cadrage size=<S|M|L> package=<chemin>`, `pipeline.sh advance <nom> cadrage` (pass, puis l'étape suivante). Le package et les dépendances validés iront en §9 au statut
    `validée` : ils ne se reposent plus.
 7. **En L : découpage, puis arrêt.** Le découpage proposé se valide comme le reste du cadrage
    (texte libre pour le corriger, relance de Sophie). Validé → une entrée par sous-feature, dans l'ordre

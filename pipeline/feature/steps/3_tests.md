@@ -13,10 +13,11 @@ d'étape (une question qui se suffit par trou, avec la réponse que Théo-liste 
 
 Puis Gaëlle (`feature-test-reviewer`, « mode liste », même prompt + `tests_plan.json`) relit la liste, qui
 tient en une page : un test qui manque, une raison d'écart faible, un doublon (même comportement à deux
-étages, variante qui passe par la même branche). Puis `gauntlet.sh tests_review_verdict <nom>` : rouge →
+étages, variante qui passe par la même branche). Puis `pipeline.sh advance <nom> test_plan_review` (il joue
+`tests_review_verdict`) : rouge (exit 1, rien d'écrit) →
 `pipeline.sh loop <nom> test_plan`, Théo-liste reprend avec `tests_review.md` (il corrige la liste, il ne
-la refait pas), puis Gaëlle ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants. Vert →
-`pipeline.sh pass <nom> test_plan_review`.
+la refait pas), puis Gaëlle ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants. Vert : il
+a fait `pass` et imprime l'étape suivante.
 
 **Gabarit S :** identique. **En L :** n'a pas lieu.
 

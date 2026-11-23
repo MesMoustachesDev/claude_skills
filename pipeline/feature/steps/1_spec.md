@@ -89,6 +89,6 @@ relance Sophie avec le retour, puis 1b), plus, dans le même appel :
   de ce qui existe aujourd'hui (`<manifeste>:ligne`, l'usage dans le repo) ;
 - la question de reclassement si un critère de S est dépassé.
 Validation → la colonne Statut des lignes tranchées passe à `validée` ou `modifiée`,
-`pipeline.sh gate <nom> spec`, `pipeline.sh pass <nom> spec`, et « brouillon » devient « scénarios
+`pipeline.sh gate <nom> spec`, `pipeline.sh advance <nom> spec` (pass, puis l'étape suivante), et « brouillon » devient « scénarios
 validés le <date> » dans l'en-tête de la spec (« validée le <date> » en mode complet). Suite : 1c ; en
 mode complet, le ticket de 1g (`1f_spec_contracts.md`), puis l'étape que donne `pipeline.sh next`.

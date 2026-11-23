@@ -29,7 +29,10 @@ la ligne le dit : **/feature :** … **/fix :** ….
   Son rapport arrive avant que son hook de fin ait joué le gate (plus d'une minute pour `contracts`, `red`
   ou `green`), et un gate rouge le remet au travail après ce rapport. C'est le script qui attend, pas toi,
   en Bash au premier plan avec `timeout: 600000` :
-  **/feature :** `pipeline.sh next <nom> --after <profil>` (ou `join <nom> red|green --after <moitié>`) ;
+  **/feature :** la commande de la ligne `clôture` de `pipeline.sh next` : `pipeline.sh advance <nom> <étape>`
+  (il joue aussi le verdict de l'étape, fait `pass` si vert et imprime l'étape suivante), `join <nom> red|green
+  --after <moitié>` aux étapes 3 et 4, ou `pipeline.sh next <nom> --after <profil>` quand l'étape continue avec un
+  autre agent (Sophie puis Camille) ;
   **/fix :** `python3 ~/.claude/scripts/fix/fix.py after <nom> <profil>`.
   Il attend que le hook de ce gate ait démarré puis fini ; gate rouge, il attend aussi que l'agent renvoyé
   au travail se soit arrêté de nouveau et que son hook ait rejugé (`join` attend de même l'autre moitié).

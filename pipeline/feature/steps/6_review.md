@@ -12,9 +12,9 @@ suggestion ou dette) et `tests_freeze_sha` (ce qu'Ivan et Nina ont écrit depuis
 `.claude/rules/create_screen_rules.md` si présent,
 `~/.claude/commands/reviewPR.md`, `contracts.sha` et `contracts.files` (les contrats de Thibault : la référence), `archi.json`
 (les C<n> pour la visite guidée). Romain écrit aussi `review.json → tour`, la visite guidée (8b).
-Au retour, `gauntlet.sh review_verdict <nom>` (le hook de l'agent n'a vérifié que le format — un
-reviewer qui trouve des critiques doit pouvoir rendre la main) :
-- vert → `pipeline.sh pass <nom> review`. Montre **tout de suite** au dev chaque entrée de
+Au retour, `pipeline.sh advance <nom> review` : il joue `review_verdict` (le hook de l'agent n'a vérifié que le
+format — un reviewer qui trouve des critiques doit pouvoir rendre la main) :
+- vert → il fait `pass` et imprime l'étape suivante (les suggestions). Montre **tout de suite** au dev chaque entrée de
   `review.json → suggestions` au format de `~/.claude/pipeline/suggestions.md` (problème, pourquoi,
   cause, si on ne fait rien, correctif, pour / contre, effort), puis le choix en `AskUserQuestion`
   multiSelect décrit dans ce fichier. Note chaque choix : `pipeline.sh suggestion <nom> <id> applied|skipped
@@ -23,7 +23,7 @@ reviewer qui trouve des critiques doit pouvoir rendre la main) :
   Ivan (bloc complet + nuance) puis à Nina, avant Hugo ; les autres vont, avec leur bloc, en
   « Suggestions non appliquées » dans l'evidence. Une suggestion déjà tranchée (même fichier, même
   problème) qui revient dans une revue suivante ne se repose pas.
-- rouge → **boucle** : `pipeline.sh loop <nom> review`. Code 0 : relance **Ivan** (prompt : la liste
+- rouge (exit 1, rien d'écrit) → **boucle** : `pipeline.sh loop <nom> review`. Code 0 : relance **Ivan** (prompt : la liste
   `critical` avec `fix`, plus le contexte habituel), puis le **cleaner**, puis le **reviewer**.
   Code 3 (plafond dépassé) : point imprévu avec la liste des critiques persistantes.
 - `review.json → debt` (problèmes du code préexistant, hors des lignes de la feature) : ajoute
@@ -40,7 +40,7 @@ reviewer qui trouve des critiques doit pouvoir rendre la main) :
   **Hugo** (7) avec `missing_tests`. Au rapport de l'agent, note l'entrée : `pipeline.sh outcome <nom> review <id>
   proved|dismissed "<sa preuve en une ligne>"`, et garde la liste pour le prompt de la
   passe suivante de Romain : une entrée écartée ne revient pas sans fait nouveau. Tout écarté et aucune
-  critique → rejoue `gauntlet.sh review_verdict <nom>`, vert, sans relancer Nina ni Romain. Les
+  critique → `pipeline.sh advance <nom> review` (rejoue `review_verdict`), vert, sans relancer Nina ni Romain. Les
   `outcome` sortent dans l'evidence avec les critiques résolues.
 
 **Gabarit S :** identique (critiques, suggestions, boucle vers Ivan). Les `missing_tests` vont à

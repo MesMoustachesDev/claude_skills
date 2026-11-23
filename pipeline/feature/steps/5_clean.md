@@ -12,7 +12,8 @@ d'étape suivant (`git diff <merge-base> -- .claude/rules/roles.md`), c'est lui 
 ### 5b. Roue réinventée, second passage — Denis (`feature-dedup`)
 
 Même mécanique qu'en 1d, sur le code implémenté (helpers, widgets, extensions apparus pendant 4 et 5).
-Vert → `pipeline.sh pass <nom> dedup_clean`. Rouge → relance le **cleaner** avec `dedup.md`, puis 5b ;
+Au rapport de Denis : `pipeline.sh advance <nom> dedup_clean` (il joue `dedup_verdict`). Vert : il fait `pass` et
+imprime l'étape suivante. Rouge (exit 1, rien d'écrit) → relance le **cleaner** avec `dedup.md`, puis 5b ;
 `pipeline.sh loop <nom> dedup_clean` avant chaque relance (code 3 au-delà de 2 : point imprévu).
 
 **Gabarit S : sautée** — `pipeline.sh skip <nom> dedup_clean "gabarit S : un seul
