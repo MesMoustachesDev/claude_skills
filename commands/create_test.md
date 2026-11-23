@@ -77,6 +77,7 @@ Pose-toi ces questions :
 - Décide-t-il de ce qui part vers le suivi d'erreurs (Sentry, Crashlytics : niveau, type d'exception, tags) ? Un test branche le vrai arbre ou le vrai client et ne fake que le SDK. (learn 2026-11-12, observability_decision_untested, 2 runs)
 - Consomme-t-il la sortie d'un LLM (parseur, lien, JSON) ? Il se teste sur de vraies sorties du modèle, relevées avec le prompt de prod et gardées telles quelles en fixtures, pas seulement sur une sortie idéale écrite à la main. (learn 2026-11-17, llm_fake_more_cooperative_than_model, 2 runs)
 - Un garde-fou vérifie-t-il des valeurs connues (ids de test, clés, noms d'env) ? Il les compare à la liste exacte attendue, pas à un préfixe ni à un motif qui laisse passer les fautes de frappe. (learn 2026-11-23, guard_pattern_too_narrow, 2 runs)
+- Traite-t-il plusieurs éléments en boucle, où l'un peut échouer ? Un test prouve qu'un échec n'interrompt ni ne contamine les éléments suivants, et dit ce qui remonte. (learn 2026-11-23, loop_partial_failure_untested, 2 runs)
 
 Présente à l'utilisateur un résumé de ta compréhension et les scénarios de test que tu prévois AVANT de coder. Format :
 
