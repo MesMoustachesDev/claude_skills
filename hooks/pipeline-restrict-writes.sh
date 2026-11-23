@@ -38,13 +38,14 @@ PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || { [ -n "$skind" ]
 feature="$HOOK_RUN"
 [ -n "$feature" ] || hook_ctx_deny "pipeline : feature courante inconnue (branche feature/<nom> ou .claude/features/.current)"
 # Create mode before Arthur's scaffold: the package does not exist yet and init_project_context would die
-# (exit 2 inside the function, so `|| deny` never runs and every write is blocked). Only the specifier
-# (cadrage, spec) and the architect (scaffold) may write until the package exists.
+# (exit 2 inside the function, so `|| deny` never runs and every write is blocked). Until the package exists,
+# only the agents of steps 1 to 1c may write: the specifier (cadrage, spec), the spec critic (spec_review, step
+# 1b, ADR 0015: scenarios before contracts) and the architect (scaffold). Each keeps its own zone below.
 pkg_planned="$(jq -r '.package // empty' "$PROJECT_ROOT/.claude/features/$feature/pipeline.json" 2>/dev/null)"
 pkg_planned="${pkg_planned%/}"
 if [ -n "$pkg_planned" ] && [ ! -d "$PROJECT_ROOT/$pkg_planned" ]; then
   case "$agent" in
-    feature-specifier|feature-architect) ;;
+    feature-specifier|feature-spec-critic|feature-architect) ;;
     *) hook_ctx_deny "pipeline : le package $pkg_planned n'existe pas encore (mode create, avant le scaffold d'Arthur)." ;;
   esac
   CFG_FILE="${GAUNTLET_CFG:-$PROJECT_ROOT/.claude/pipeline/feature_pipeline.md}"

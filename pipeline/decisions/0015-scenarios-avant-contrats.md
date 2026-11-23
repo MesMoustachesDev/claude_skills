@@ -1,8 +1,10 @@
 # 0015 — Les scénarios Gherkin s'écrivent avant les contrats, et les contrats en sortent
 
-Statut : acceptée (2026-11-12), amendée le 2026-11-16 (tests cassés par le brouillon, plus bas)
+Statut : acceptée (2026-11-12), amendée le 2026-11-16 (tests cassés par le brouillon, plus bas) et le
+2026-11-23 (étapes 1 et 1b sans le package, mode create)
 Où elle vit : `scripts/pipeline/pipeline.py` (`ORDER`, `state_of`, `after-architect`, `reached`, `replay`) ·
-`scripts/gauntlet.sh` et `tests_to_realign` (`scripts/gauntlet/lib.sh`) · `hooks/pipeline-gate.sh` · `pipeline/feature/steps/1_spec.md`,
+`scripts/gauntlet.sh` et `tests_to_realign` (`scripts/gauntlet/lib.sh`) · `PRE_SCAFFOLD_TARGETS` (`scripts/gauntlet/lib.sh`) ·
+`hooks/pipeline-gate.sh` · `hooks/pipeline-restrict-writes.sh` (zones avant le scaffold) · `pipeline/feature/steps/1_spec.md`,
 `1c_contracts_draft.md`, `1d_dedup.md`, `1e_contracts.md`, `1f_spec_contracts.md` · `commands/feature.md`
 (tableau des étapes) · `agents/feature-specifier.md` · `agents/feature-architect.md` ·
 `agents/feature-spec-critic.md` · `scripts/gauntlet/spec_lint.py` et `checks_review.sh` (phase
@@ -78,3 +80,21 @@ lancé en 1e pour réaligner le fake, jouait à son arrêt le gate `red` et écr
 - **Un gate rejoué à la main** après le dernier arrêt d'un agent réécrit son stage par
   `pipeline.sh replay <nom> <profil>` (le gauntlet juge toujours, ADR 0003) ; sans lui, le RED du hook
   restait jusqu'au tour suivant de l'agent.
+
+## Amendement du 2026-11-23 : les étapes 1 et 1b tournent sans le package
+
+Scénarios d'abord veut dire qu'en mode create le package n'existe pas encore quand Sophie et Camille travaillent :
+Arthur le crée en 1c. Vécu sur un run : `gauntlet.sh spec_lint` et `spec_review_verdict` s'arrêtaient sur
+« [ABORT] package introuvable », le gate de fin de Camille mourait dans `init_project_context`, et le hook
+d'écriture lui refusait `spec_review.json` (seuls Sophie et Arthur passaient avant le scaffold). Le run n'a avancé
+qu'après un `mkdir` du package à la main.
+
+- **Profils sans package** : `init_project_context <nom> <profil>` laisse passer un package absent en mode create
+  pour les profils et checks de `PRE_SCAFFOLD_TARGETS` (`spec_lint`, `spec_review`, `spec_review_report`,
+  `spec_review_verdict`), qui ne lisent que `.claude/features/<nom>/` ; `PKG_MISSING=1`. Tout autre profil, et
+  tout profil en mode extend, s'arrête comme avant : après 1c, un package absent est une vraie erreur.
+  `contracts` n'en est pas : son gate tourne après le scaffold d'Arthur.
+- **Écritures avant le scaffold** : Sophie, Camille et Arthur, chacun dans sa zone (ADR 0002 pour Camille :
+  `spec_review.md` et `spec_review.json`, rien d'autre). Les agents d'après les contrats restent refusés.
+- Test : `scripts/gauntlet/tests/test_create_before_scaffold.sh`. On ne crée jamais le dossier du package à la
+  main pour débloquer ces étapes : il fausserait le scaffold d'Arthur.

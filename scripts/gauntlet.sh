@@ -42,7 +42,7 @@ esac
 [ -n "$feature" ] || die "usage: gauntlet.sh <profil|check> <feature>"
 # Profil d'une moitié (red_data, green_presentation…) : la couche vient du suffixe.
 case "$target" in *_data|*_presentation) export GAUNTLET_LAYER="${target##*_}" ;; esac
-init_project_context "$feature"
+init_project_context "$feature" "$target"
 # Les checks du langage du package (stacks/<langage>/checks.sh), après les communs.
 stack_load_checks
 # Un hook de fin d'agent joue peut-être déjà ce gate : on attend qu'il ait fini plutôt que de lancer

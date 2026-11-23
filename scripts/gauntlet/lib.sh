@@ -67,7 +67,16 @@ hook_feature_root() { hook_worktree_root feature "$@"; }
 # Contexte projet
 # ---------------------------------------------------------------------------
 # Variables exportées : PROJECT_ROOT CFG_FILE FEATURE PKG_REL PKG_DIR PKG_NAME FEATURE_DIR
-#                       GAUNTLET_OUT STACK STACK_DIR FLUTTER DART BASE_BRANCH MODE SIZE
+#                       GAUNTLET_OUT STACK STACK_DIR FLUTTER DART BASE_BRANCH MODE SIZE PKG_MISSING
+# init_project_context <feature> [profil ou check] — le profil dit s'il peut tourner sans le package (mode
+# create, avant le scaffold) : voir is_pre_scaffold_target.
+
+# PRE_SCAFFOLD_TARGETS — profils et checks qui ne jugent que .claude/features/<nom>/ (spec, critique de la
+# spec) : ceux des étapes 1 et 1b, jouées avant qu'Arthur crée le package en mode create. `contracts` n'en est
+# pas : son gate tourne après le scaffold, et un package absent y est une vraie erreur.
+PRE_SCAFFOLD_TARGETS="spec_lint spec_review spec_review_report spec_review_verdict"
+is_pre_scaffold_target() { [ -n "$1" ] && case " $PRE_SCAFFOLD_TARGETS " in *" $1 "*) return 0 ;; esac; return 1; }
+
 init_project_context() {
   PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "pas dans un repo git"
   # GAUNTLET_CFG : surcharge de la config (tests du gauntlet lui-même, dry-run sur un projet non initialisé).
@@ -113,8 +122,14 @@ init_project_context() {
     [ -n "$PKG_REL" ] || PKG_REL="$(cfg package_path 'features/{name}' | sed "s/{name}/$FEATURE/g")"
     PKG_REL="${PKG_REL%/}"
     PKG_DIR="$PROJECT_ROOT/$PKG_REL"
-    [ -d "$PKG_DIR" ] || die "package introuvable : $PKG_DIR"
-    stack_init "$PKG_DIR"; sdk_path
+    PKG_MISSING=0
+    if [ ! -d "$PKG_DIR" ]; then
+      # Mode create, avant le scaffold d'Arthur (1c) : les étapes 1 et 1b (ADR 0015, scénarios d'abord) ne jugent
+      # que la spec. Leurs profils tournent sans le package ; tout autre profil s'arrête comme avant.
+      [ "$MODE" = create ] && is_pre_scaffold_target "${2:-}" || die "package introuvable : $PKG_DIR"
+      PKG_MISSING=1
+    fi
+    stack_init "$PKG_DIR"; sdk_path   # dossier absent : stack.sh prend le langage du premier parent qui existe
     PKG_NAME="$(pkg_name_of "$PKG_DIR")"
     scope_init
   fi

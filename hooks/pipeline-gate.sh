@@ -47,7 +47,7 @@ if [ -z "$feature" ]; then
   exit 2
 fi
 case "$profile" in *_data|*_presentation) export GAUNTLET_LAYER="${profile##*_}" ;; esac   # sorties de la couche (log)
-init_project_context "$feature" 2>/dev/null || { echo "pipeline-gate : contexte projet illisible, gate ignoré" >&2; exit 0; }
+init_project_context "$feature" "$profile" 2>/dev/null || { echo "pipeline-gate : contexte projet illisible, gate ignoré" >&2; exit 0; }
 
 PIPE="$FEATURE_DIR/pipeline.json"
 [ -f "$PIPE" ] || echo '{}' > "$PIPE"

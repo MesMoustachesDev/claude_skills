@@ -102,3 +102,11 @@
   démarrer l'appareil (`gauntlet.sh qa_device <nom>`), le mettre dans l'état décrit, puis `pipeline.sh
   devices <nom> <pf> prepared-done`. Les flows de ce mode ne font pas `clearState` (ils effaceraient
   l'état préparé).
+- **Mode create, étapes 1 ou 1b : « [ABORT] package introuvable » sur `spec_lint` ou `spec_review_verdict`,
+  ou Camille refusée sur `spec_review.json` (« le package n'existe pas encore »).** Cause : le gauntlet et les
+  hooks exigeaient le package, qu'Arthur ne crée qu'en 1c. En place (ADR 0015, amendement du 2026-11-23) : ces
+  profils (`PRE_SCAFFOLD_TARGETS`, `gauntlet/lib.sh`) tournent sans le package en mode create, et Camille écrit
+  sa critique avant le scaffold. Si ça revient sur un autre profil d'avant 1c, l'ajouter à
+  `PRE_SCAFFOLD_TARGETS` ; ne jamais `mkdir` le package à la main (Arthur le scaffolde, un dossier vide le
+  fausse). Après 1c, un package absent est une vraie erreur : le scaffold a échoué.
+
