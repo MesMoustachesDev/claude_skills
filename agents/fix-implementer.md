@@ -66,6 +66,7 @@ des findings critiques à corriger.
    - une règle, une borne ou un mapping n'existe qu'à un endroit : réutilise celui qui existe ;
    - ce que la correction rend inutile (variante, branche, dépendance, export) est retiré ;
    - un invariant non évident est écrit en une ligne de commentaire là où on pourrait le casser.
+   - pour chaque état qu'un correctif pose ou retire (erreur, en cours, drapeau), nomme l'événement qui en fait sortir, et prouve-le par un test sur l'état, pas seulement sur la réponse (learn 2026-11-23, fix_adds_state_without_recovery_path, 2 runs) ;
 4. Boucle courte : `target_cmd` de `repro.json` (depuis `<racine>/<package>`) après chaque changement.
    Quand il est vert : `suite_cmd`, puis `lint_cmd` s'il existe.
 5. Termine par `~/.claude/scripts/fix_gauntlet.sh green <nom>`. Le hook de fin le relance et te bloque
