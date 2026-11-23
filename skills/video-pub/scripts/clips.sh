@@ -9,7 +9,8 @@
 #   clips.sh still <video> <temps s> <recadrage w:h:x:y|-> <sortie.jpg>  une image fixe, recadrée ou non
 #
 # Une image clé par image (-g 1) : la composition se cale sur n'importe quelle image sans flou.
-# Les enregistrements du simulateur ont un débit d'images variable : on coupe avec -ss/-t, pas avec trim.
+# Les enregistrements du simulateur ont un débit d'images variable (aucune image tant que l'écran ne bouge pas) :
+# on coupe avec -ss/-t placés après -i, sur le flux remis à 30 i/s, jamais avant -i ni avec trim.
 set -euo pipefail
 FF=$(node -e "console.log(require(process.env.HOME + '/.cache/video-pub/node_modules/ffmpeg-static'))")
 FONT=/System/Library/Fonts/Helvetica.ttc
@@ -23,11 +24,11 @@ case "$cmd" in
     echo "$out ($n images, de $a s à $(python3 -c "print($a+$d)") s)"
     ;;
   cut)
-    "$FF" -y -loglevel error -ss "$3" -i "$2" -t "$4" -vf "fps=30,scale=600:-2" -c:v libx264 -crf 16 -g 1 -pix_fmt yuv420p -an "$5"
+    "$FF" -y -loglevel error -i "$2" -ss "$3" -t "$4" -vf "fps=30,scale=600:-2" -c:v libx264 -crf 16 -g 1 -pix_fmt yuv420p -an "$5"
     echo "$5"
     ;;
   cutc)
-    "$FF" -y -loglevel error -ss "$3" -i "$2" -t "$4" -vf "crop=$5,fps=30" -c:v libx264 -crf 14 -g 1 -pix_fmt yuv420p -an "$6"
+    "$FF" -y -loglevel error -i "$2" -ss "$3" -t "$4" -vf "crop=$5,fps=30" -c:v libx264 -crf 14 -g 1 -pix_fmt yuv420p -an "$6"
     echo "$6"
     ;;
   join)

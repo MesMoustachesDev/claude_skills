@@ -15,6 +15,8 @@ Dans ce skill (`~/.claude/skills/video-pub/`) :
 - `scripts/sim.sh` : simulateur à soi (clone, langue, barre d'état 9:41), enregistrement d'écran.
 - `scripts/clips.sh` : planches horodatées, découpe des plans, images fixes.
 - `scripts/render.js` : rendu image par image puis MP4, ou quelques captures pour vérifier.
+- `scripts/bg.js` : la vidéo d'accroche continue, floutée, derrière la scène téléphone.
+- `scripts/assemble.sh` : colle des morceaux de vidéos rendues, à l'image près.
 - `scripts/transit.sh` : registre des vidéos déposées dans le bucket de transit, pour le ménage.
 
 ## 0. La config du projet
@@ -98,7 +100,7 @@ config du projet le dit ; sinon, vérifie la condition d'affichage du bouton dan
 
 ## 4. La composition
 
-Copie `template/pub.html` dans le dossier de sortie, avec l'icône (`icon.png`), l'image fixe
+Copie `template/pub.html` dans le dossier de sortie (et `scripts/bg.js` si l'accroche est une vidéo), avec l'icône (`icon.png`), l'image fixe
 (`contenu.jpg`) et `clips/`. Elle contient, dans l'ordre :
 - `:root` : les couleurs (marque, accent, texte), à remplir depuis la config projet ;
 - une scène d'accroche (galerie de captures, barre de recherche « Aucun résultat ») ;
@@ -114,6 +116,23 @@ sinon le rendu image par image ne correspond plus. Une vidéo se cale avec `curr
 Zones sûres TikTok sur 1080×1920 : pas de texte dans les 150 px du haut, les 420 px du bas, ni à
 droite au-delà de x = 920 entre y = 900 et y = 1600 (colonne de boutons). Les titres en haut au-dessus du
 téléphone, ou au centre avec `left:50px;right:170px`.
+
+**Le fond ne coupe pas.** Quand l'accroche est une vraie vidéo (plan stock, cuisine, mains), elle continue
+derrière le téléphone, floutée et assombrie, au lieu d'une coupe vers un fond uni : le spectateur reste dans
+la même scène. `scripts/bg.js` le fait sans toucher à la composition : ajoute
+`<script src="bg.js"></script>` juste avant `</body>` (après le script de la composition) et passe la vidéo
+dans l'ancre, `pub.html#bg=stock/plan.mp4&from=4.9&start=3.5&rate=0.5&scene=sApp` (la vidéo de fond est à
+`start` s quand la composition est à `from` s, puis avance à `rate` ; une image fixe marche aussi). Choisis
+`start` = l'instant où l'accroche s'arrête dans ce plan, et `rate` pour ne pas dépasser la fin du plan. Une
+coupe franche reste possible quand elle est voulue (un autre plan stock qui illustre autre chose), pas par
+facilité de montage.
+
+Plusieurs vidéos qui partagent des morceaux (une accroche différente, même suite) : rends chaque morceau,
+puis colle-les avec `scripts/assemble.sh <sortie.mp4> <fichier:début:fin> ...` (image exacte, 30 i/s).
+Rends une fois par fond la partie téléphone, puisque son fond change avec l'accroche.
+
+Surlignage d'un mot (`.hl::before` en `z-index:-1`) : mets `isolation:isolate` sur `.hl`, sinon la couleur
+passe derrière le fond de la scène et le mot devient illisible.
 
 Contenu inventé (créateur, légende, recette dessinée) : jamais un pseudo qui pourrait être un vrai compte
 (`@ta.recette.preferee`, pas `@chez.margaux`), jamais une statistique inventée présentée comme vraie.
