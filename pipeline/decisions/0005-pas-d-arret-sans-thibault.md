@@ -1,7 +1,7 @@
 # 0005 — Le pipeline ne s'arrête que pour attendre Thibault
 
-Statut : acceptée (2026-11-05), amendée le 2026-11-05 (rapport d'agent), amendée le 2026-11-05 (attente bloquante, /fix), amendée le 2026-11-06 (watchdog de /fix), amendée le 2026-11-13 (prompt court, période), amendée le 2026-11-19 (`say` devient `ask`), amendée le 2026-11-19 (`after` de /fix en Python), amendée le 2026-11-20 (consignes communes dans `pipeline/conduite.md`), amendée le 2026-11-20 (précisions étendues aux deux), amendée le 2026-11-20 (un seul watchdog)
-Où elle vit : `scripts/pipeline.sh watchdog` (verdict et notification de /feature et /fix, `pipeline/pipeline.py` → `watchdog_verdict`, `watchdog_report`) ·
+Statut : acceptée (2026-11-05), amendée le 2026-11-05 (rapport d'agent), amendée le 2026-11-05 (attente bloquante, /fix), amendée le 2026-11-06 (watchdog de /fix), amendée le 2026-11-13 (prompt court, période), amendée le 2026-11-19 (`say` devient `ask`), amendée le 2026-11-19 (`after` de /fix en Python), amendée le 2026-11-20 (consignes communes dans `pipeline/conduite.md`), amendée le 2026-11-20 (précisions étendues aux deux), amendée le 2026-11-20 (un seul watchdog), amendée le 2026-11-23 (silence pendant une attente)
+Où elle vit : `scripts/pipeline.sh watchdog` (verdict et notification de /feature et /fix, `pipeline/pipeline.py` → `watchdog_verdict`, `watchdog_report`, `session_action`, `watchdog_cron_hint` ; `--session` pour le cron) ·
 `scripts/watchdog.sh` (veille hors session, LaunchAgent `com.claude.feature-watchdog`) ·
 `pipeline/feature/steps/00_preconditions.md` (« Watchdog » : `CronCreate`, `register`) ·
 `pipeline/conduite.md`, lu par `commands/feature.md` et `commands/fix.md` (« Un tour ne finit que sur une question… », « Au rapport d'un agent », « Watchdog ») ·
@@ -101,6 +101,27 @@ personne ne l'a vu.
   la feature comptait depuis 1970 et alertait aussitôt) — les deux protègent maintenant. `watchdog.sh`
   reste l'aiguilleur qui appelle l'un ou l'autre.
 
+- Amendement 10 (2026-11-23, Thibault) : **pendant une question, le watchdog de session se tait ; un seul
+  rappel par `watchdog.renotify_minutes`**. Constat sur un run réel : le cron réveillait la session toutes les
+  30 min pendant que Thibault ne répondait pas, l'orchestrateur répondait à chaque réveil par un message (donc
+  une notification de l'app) en plus d'un `PushNotification` qu'il décidait seul d'envoyer. Vécu : « toutes
+  les 10 minutes pendant que je mange ». Trois changements :
+  - **le cron de session n'existe pas pendant une question** : `ask` (feature et fix) dit, quand le LaunchAgent
+    est installé, de faire `CronDelete` puis `watchdog-cron <nom> none` (`fix.py set <nom> watchdog_cron none`) ;
+    effacer l'attente (`ask ""`, `gate`) dit de le recréer. Le rappel pendant l'attente est celui de
+    `watchdog.sh scan` (notification macOS, pas un push vers le téléphone). Sans LaunchAgent, le cron reste :
+    c'est le seul rappel ;
+  - **le script décide du rappel, pas l'orchestrateur** : le cron appelle `watchdog <nom> --session`, qui notifie
+    lui-même `waiting_thibault` (`notify.sh`) avec le même état d'envoi que `watchdog.sh` (`.watchdog.json`) :
+    un rappel en tout par `watchdog.renotify_minutes`, pas un par veilleur. Un `stalled` n'y est pas notifié :
+    la session le reprend. Sa ligne `à faire` dit quoi faire, et « déjà notifié à HH:MM, rien à faire » ;
+  - **à un réveil, l'orchestrateur n'écrit rien sauf sur `stalled`** : ni texte ni `PushNotification` pour
+    `working`, `idle`, `waiting_thibault` et `done` (`conduite.md`, prompt du cron). Un cron à l'ancien prompt
+    (sans `--session`) est remplacé à la reprise.
+  Coût : deux appels d'outil de plus par question (supprimer, recréer le cron). Un cron oublié pendant une
+  attente reste muet (prompt et `à faire`) ; un cron pas recréé après la réponse laisse `watchdog.sh` signaler
+  un blocage, après deux délais au lieu d'un.
+
 ## Conséquences
 
 - Un oubli de l'orchestrateur coûte au plus `watchdog.minutes` plus une période du cron
@@ -108,7 +129,10 @@ personne ne l'a vu.
 - Une question posée sans `ask` est prise pour un blocage : la session relance la boucle au lieu
   d'attendre. La consigne existe pour que ça n'arrive pas.
 - Le cron de session expire au bout de 7 jours et disparaît avec la session : il se recrée à chaque
-  reprise.
+  reprise, et à chaque réponse de Thibault (amendement 10).
+- Pendant une question, la session n'est pas réveillée : Thibault reçoit au plus une notification macOS par
+  `watchdog.renotify_minutes`, envoyée par le LaunchAgent. Sans LaunchAgent, le cron reste, ses réveils ne
+  disent rien, et c'est son `--session` qui envoie cette notification.
 - Pendant l'attente bloquante, la session est occupée : un message de Thibault attend la fin de l'appel
   (540 s au plus). Un agent qui ne s'arrête jamais coûte une relance de la commande toutes les 9 min,
   pas une nuit.

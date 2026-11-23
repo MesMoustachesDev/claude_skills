@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """fix/watchdog.py — le /fix est-il bloqué ? Le verdict de `pipeline.sh watchdog` (ADR 0005), sur fix.json.
 
-  fix_gauntlet.sh watchdog <nom> [--json] [--notify]     (depuis le worktree du fix)
+  fix_gauntlet.sh watchdog <nom> [--json] [--notify|--session]     (depuis le worktree du fix)
 
 done | working | waiting_thibault | stalled | idle. Règle et notification : pipeline.py → watchdog_verdict,
 watchdog_report. Ici seulement ce qui est propre au fix : l'étape vient de fix/steps.py → steps(), et les

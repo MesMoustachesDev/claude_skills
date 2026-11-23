@@ -39,7 +39,7 @@
 #   pipeline.sh accept-entry <nom> review|dedup|spec_review|tests_review <n>|all "<raison>"
 #                                                Thibault accepte une entrée bloquante (n à partir de 1 ; all = toutes
 #                                                les ouvertes) : accepted + accepted_reason, tracé dans accepted
-#   pipeline.sh watchdog-cron <nom> <id>         id du cron du watchdog (CronCreate)
+#   pipeline.sh watchdog-cron <nom> <id>|none    id du cron du watchdog (CronCreate) ; none : supprimé
 #   pipeline.sh pass-base <nom> <SHA>|clear      base de la passe d'un rejeu (stub_check, red_check)
 #   pipeline.sh after-architect <nom>            après chaque retour d'Arthur avant l'étape 2 (1c, 1e)
 #   pipeline.sh replay <nom> <profil>            gate d'un agent rejoué à la main : réécrit stages.<profil> (PASSED|RED)
@@ -52,7 +52,7 @@
 #   pipeline.sh refreeze <nom> <cause> <étape>   re-gel (cause : hygiene|technique|contrat|spec|interne)
 #   pipeline.sh devices <nom> [ios|android fresh|prepared|reuse [--state "…"] [--device X] | ios|android prepared-done]
 #                                                preflight QA : appareil de Quentin (pipeline.json → qa_devices)
-#   pipeline.sh watchdog <nom> [--json] [--notify]  feature bloquée ? done|working|waiting_thibault|stalled|idle
+#   pipeline.sh watchdog <nom> [--json] [--notify|--session]  feature bloquée ? done|working|waiting_thibault|stalled|idle
 #   pipeline.sh ask <nom> "<question>"          ce qu'on attend de Thibault, posé avant la question ("" efface ; gate efface)
 #   pipeline.sh recap <nom> <fichier.json>       résumé « Reprendre le fil » du panneau (goal, decided ≤5, open ≤3,
 #                                                aside ≤3, une ligne de 80 caractères au plus) ; refusé hors schéma

@@ -32,7 +32,7 @@ d'agent (fix-gate.sh) ou `review-pass`, qui joue le gauntlet. `pass` et `skip` l
                                      chaque critique restante de review.json ; rejoue ensuite review-pass
   set <nom> suggestions.<id> '{"decision":"applied|skipped|debt","note":"…"}'
   set <nom> issue '<référence stockée de tracker.md>'
-  set <nom> watchdog_cron <id>       les seules autres clés écrites par l'orchestrateur
+  set <nom> watchdog_cron <id>|none  les seules autres clés écrites par l'orchestrateur
   ask <nom> "<question>"             ce qu'on attend de Thibault ("" pour effacer) ; même chose que fix/steps.py ask
   recap <nom> <fichier.json>         résumé « Reprendre le fil » (schéma de pipeline.sh recap)
   hook-verdict <nom> red|green|repro_report|review_report PASSED|RED|FAILED <tentatives>
@@ -372,7 +372,8 @@ def cmd_set(fx, args):
             die("issue : un objet avec au moins status (none | to_create | existing | created)")
     elif key == "watchdog_cron":
         if not raw.strip() or any(ch.isspace() for ch in raw.strip()):
-            die("watchdog_cron : l'id rendu par CronCreate, sans espace")
+            die("watchdog_cron : l'id rendu par CronCreate, sans espace (none : supprimé)")
+        raw = "null" if raw == "none" else json.dumps(raw)
     else:
         die("set : suggestions.<id> | issue | watchdog_cron — le reste a sa commande (voir --help)")
     pl.cmd_set(fx, [key, raw])

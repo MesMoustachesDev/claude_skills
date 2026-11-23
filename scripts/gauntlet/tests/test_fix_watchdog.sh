@@ -28,7 +28,8 @@ expect_out "dernier gate joué : green (vert)" "le gate que personne n'a lu est 
 run_w --json --notify
 expect_out '"notified": true' "--notify : notification envoyée (90 min ≥ deux délais)"
 run_w --notify
-expect_no_out "notifié" "pas de seconde notification pour le même verdict"
+expect_no_out "notifié   : oui" "pas de seconde notification pour le même verdict"
+expect_out "notifié   : déjà à" "le script dit quand il a déjà notifié"
 
 echo "contrôle — un sous-agent écrit : working"
 SID=s-fix; printf '{"session":"%s","cwd":"%s","state":"working","at":0}\n' "$SID" "$R" > "$HOME/.claude/activity/$SID.json"

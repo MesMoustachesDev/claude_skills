@@ -30,7 +30,8 @@ expect_out "dernier gate joué : red (vert)" "le gate que personne n'a lu est no
 run_p watchdog demo --json --notify
 expect_out '"notified": true' "--notify : notification envoyée"
 run_p watchdog demo --notify
-expect_no_out "notifié" "pas de seconde notification pour le même verdict"
+expect_no_out "notifié   : oui" "pas de seconde notification pour le même verdict"
+expect_out "notifié   : déjà à" "le script dit quand il a déjà notifié"
 
 echo "contrôle — activité récente : pas d'alerte"
 touch "$F/.gauntlet/last_red.json"

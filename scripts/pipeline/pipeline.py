@@ -571,10 +571,12 @@ def parse_kv(items):
 
 def cmd_gate(c, args):
     gate = args[0]
+    was_waiting = bool(c.p.get("waiting"))
     c.p.setdefault("human_gates", {})[gate] = {"at": now(), "by": "user", **parse_kv(args[1:])}
     clear_waiting(c.p)   # le point d'étape est tranché : la question n'attend plus
     c.save()
     print(f"human_gates.{gate} posé")
+    watchdog_cron_hint(c, was_waiting, False)
 
 
 def cmd_loop(c, args):
@@ -986,12 +988,13 @@ def cmd_accept_entry(c, args):
 
 
 def cmd_watchdog_cron(c, args):
-    _need(args, 1, "watchdog-cron <nom> <id rendu par CronCreate>")
+    """watchdog-cron <nom> <id> : l'id du CronCreate de session ; `none` : supprimé (CronDelete à une question)."""
+    _need(args, 1, "watchdog-cron <nom> <id rendu par CronCreate>|none")
     if not args[0].strip() or re.search(r"\s", args[0]):
-        die("watchdog-cron : l'id rendu par CronCreate, sans espace")
-    c.p["watchdog_cron"] = args[0]
+        die("watchdog-cron : l'id rendu par CronCreate, sans espace (none : supprimé)")
+    c.p["watchdog_cron"] = None if args[0] == "none" else args[0]
     c.save()
-    print(f"watchdog_cron = {args[0]}")
+    print(f"watchdog_cron = {c.p['watchdog_cron'] or '— (supprimé)'}")
 
 
 def cmd_pass_base(c, args):
@@ -1119,11 +1122,36 @@ def cmd_ask(c, args):
     text = (args[0] if args else "").strip()
     if "\n" in text or len(text) > 200:
         die("ask : une ligne, 200 caractères au plus")
+    was_waiting = bool(c.p.get("waiting"))
     clear_waiting(c.p)
     if text:
         c.p["waiting"], c.p["waiting_at"] = text, now()
     c.save()
     print(f"attente : {text}" if text else "attente effacée")
+    watchdog_cron_hint(c, was_waiting, bool(text))
+
+
+WATCHDOG_AGENT = "~/Library/LaunchAgents/com.claude.feature-watchdog.plist"   # watchdog.sh install
+
+
+def watchdog_cron_hint(c, was_waiting, asked):
+    """Pendant une question, le cron de session ne réveille plus la session (ADR 0005, amendement 10) : chaque
+    réveil faisait un tour, donc une notification de l'app. `ask` dit de le supprimer, la réponse de le recréer.
+    Le rappel pendant l'attente est celui de watchdog.sh (LaunchAgent), un par watchdog.renotify_minutes."""
+    is_fix = os.path.basename(c.path) == "fix.json"
+    rec = (f"python3 ~/.claude/scripts/fix/fix.py set {c.name} watchdog_cron" if is_fix
+           else f"bash ~/.claude/scripts/pipeline.sh watchdog-cron {c.name}")
+    cron = c.p.get("watchdog_cron")
+    if asked and cron:
+        if not os.path.isfile(os.path.expanduser(WATCHDOG_AGENT)):
+            print("watchdog  : LaunchAgent absent (watchdog.sh install) : garde le cron, il est le seul rappel ; "
+                  "à son réveil, rien d'autre que la commande qu'il donne")
+            return
+        print(f"watchdog  : CronDelete {cron} avant la fin du tour, puis {rec} none. Pendant l'attente, seul "
+              "watchdog.sh (LaunchAgent) rappelle Thibault, au plus une fois par watchdog.renotify_minutes")
+    elif was_waiting and not asked and not cron:
+        print(f"watchdog  : il a répondu, recrée le cron de session (étape 0, « Watchdog » : CronList d'abord), "
+              f"puis {rec} <id>")
 
 
 # Le résumé « Reprendre le fil » du panneau pipeline-view : une ligne par chaîne, de quoi le lire d'un coup d'œil.
@@ -1370,10 +1398,15 @@ def watchdog_verdict(c, step_fn, label):
 
 
 def watchdog_report(c, v, label, args):
-    """[--json] [--notify] sur un verdict de watchdog_verdict. --notify : notification macOS (notify.sh) si
-    alerte, au plus une fois par verdict et par watchdog.renotify_minutes ; l'état de l'envoi vit dans
-    .watchdog.json, pas dans l'état du run (le scan tourne hors de la session)."""
-    if "--notify" in args and v.get("alert"):
+    """[--json] [--notify|--session] sur un verdict de watchdog_verdict.
+    --notify (watchdog.sh scan, hors session) : notification macOS (notify.sh) si alerte, au plus une fois par
+    verdict et par watchdog.renotify_minutes.
+    --session (le cron de la session) : la même notification, pour waiting_thibault seulement (un stalled, la
+    session le reprend), et `à faire` dit à l'orchestrateur quoi faire — le plus souvent rien, sans un mot :
+    c'est le script qui décide s'il faut rappeler Thibault, pas l'orchestrateur (ADR 0005, amendement 10).
+    L'état de l'envoi vit dans .watchdog.json, partagé par les deux veilleurs : un rappel en tout, pas un chacun."""
+    session = "--session" in args
+    if ("--notify" in args or session) and v.get("alert"):
         state_f = os.path.join(c.dir, ".watchdog.json")
         try:
             last = json.load(open(state_f))
@@ -1381,7 +1414,7 @@ def watchdog_report(c, v, label, args):
             last = {}
         renotify = int(c.cfg("watchdog.renotify_minutes", "120") or 120) * 60
         # Hors session, un blocage n'est signalé qu'après deux délais : la session vivante a eu le temps de se relancer.
-        late_enough = v["verdict"] != "stalled" or v["idle_minutes"] >= 2 * v["minutes"]
+        late_enough = v["verdict"] != "stalled" or (not session and v["idle_minutes"] >= 2 * v["minutes"])
         if late_enough and (last.get("verdict") != v["verdict"] or time_now() - last.get("ts", 0) >= renotify):
             title = f"{label['cmd']} {c.name} — " + ("attend ta réponse" if v["verdict"] == "waiting_thibault" else label["blocked"])
             subprocess.run(["bash", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "notify.sh"),
@@ -1389,6 +1422,11 @@ def watchdog_report(c, v, label, args):
             with open(state_f, "w") as fh:
                 json.dump({"verdict": v["verdict"], "ts": time_now()}, fh)
             v["notified"] = True
+        elif late_enough and last.get("ts"):
+            v["notified_at"] = _iso(last["ts"])
+            v["renotify_at"] = _iso(last["ts"] + renotify)
+    if session:
+        v["action"] = session_action(c, v)
     if "--json" in args:
         print(json.dumps(v, ensure_ascii=False, indent=2))
         return
@@ -1400,10 +1438,36 @@ def watchdog_report(c, v, label, args):
         print(f"à faire   : {v['action']}")
     if v.get("notified"):
         print("notifié   : oui (notify.sh)")
+    elif v.get("notified_at"):
+        print(f"notifié   : déjà à {v['notified_at']}, prochain rappel pas avant {v['renotify_at']}")
+
+
+SILENT = "rien — fin du tour sans aucun texte ni PushNotification"
+
+
+def session_action(c, v):
+    """Ce que fait l'orchestrateur à un réveil du cron de session. Tout sauf stalled et done : rien, pas un mot
+    (un message fait une notification de l'app ; Thibault en a reçu une toutes les 30 min pendant un repas)."""
+    if v["verdict"] == "stalled":
+        return v["action"]
+    if v["verdict"] == "done":
+        return f"CronDelete {c.p.get('watchdog_cron') or 'du cron watchdog'}, puis fin du tour sans texte"
+    if v["verdict"] == "waiting_thibault":
+        if v.get("notified"):
+            why = "Thibault vient d'être notifié par le script"
+        elif v.get("notified_at"):
+            why = f"déjà notifié à {v['notified_at']}, rien à faire"
+        else:
+            why = "pas encore l'heure de le rappeler"
+        hint = ""
+        if c.p.get("waiting") and c.p.get("watchdog_cron") and os.path.isfile(os.path.expanduser(WATCHDOG_AGENT)):
+            hint = f" ; ce cron aurait dû être supprimé à la question : CronDelete {c.p['watchdog_cron']} dans ce tour"
+        return f"{SILENT} ({why}{hint})"
+    return SILENT
 
 
 def cmd_watchdog(c, args):
-    """watchdog <nom> [--json] [--notify] : verdict de la feature (voir watchdog_verdict, watchdog_report)."""
+    """watchdog <nom> [--json] [--notify|--session] : verdict de la feature (voir watchdog_verdict, watchdog_report)."""
     watchdog_report(c, watchdog_verdict(c, lambda: next_step(c.p), FEATURE_WATCH), FEATURE_WATCH, args)
 
 

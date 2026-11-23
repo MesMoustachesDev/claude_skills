@@ -99,20 +99,35 @@ Le pipeline n'attend jamais en silence (ADR 0005). Deux veilleurs, posés à l'�
 « Watchdog ») : un `CronCreate` dans ta session, qui t'envoie un prompt court (pas la commande slash :
 elle recopierait toute la commande à chaque réveil) toutes les 1,5 × `watchdog.minutes` quand la session
 est inactive, et `watchdog.sh scan` hors session (LaunchAgent), qui prévient Thibault par une
-notification macOS si la session est fermée ou bloquée sur une permission. Tous deux lisent le même
-verdict, déterministe : **/feature :** `pipeline.sh watchdog <nom>` ; **/fix :** `fix_gauntlet.sh
-watchdog <nom>`. `/feature <nom> watchdog` ou `/fix <nom> watchdog` à la main : même traitement.
+notification macOS si la session est fermée, bloquée sur une permission, ou qu'une question l'attend.
+Tous deux lisent le même verdict, déterministe : **/feature :** `pipeline.sh watchdog <nom>` ; **/fix :**
+`fix_gauntlet.sh watchdog <nom>`. Le cron l'appelle avec `--session` : le script notifie lui-même quand il
+le faut (un rappel par `watchdog.renotify_minutes`, compté avec celui de `watchdog.sh`) et sa ligne
+`à faire` dit ce que tu fais. `/feature <nom> watchdog` ou `/fix <nom> watchdog` à la main : même traitement.
+
+**À un réveil, tu n'écris rien, sauf sur `stalled`.** Pas un mot, pas de `PushNotification` : chaque
+message fait une notification de l'app, et Thibault en a reçu une toutes les 30 min pendant qu'il mangeait.
+Ce n'est pas toi qui décides de le rappeler, c'est le script.
 
 | Verdict | Ce que c'est | Ce que tu fais |
 |---|---|---|
-| `working` | un hook joue un gate, ou un sous-agent de ce worktree a écrit depuis moins de `watchdog.minutes` | rien : fin du tour, sans message |
-| `idle` | calme depuis moins de `watchdog.minutes` | rien : fin du tour, sans message |
+| `working` | un hook joue un gate, ou un sous-agent de ce worktree a écrit depuis moins de `watchdog.minutes` | rien : fin du tour, sans aucun texte |
+| `idle` | calme depuis moins de `watchdog.minutes` | rien : fin du tour, sans aucun texte |
 | `stalled` | rien ne tourne, aucune question n'attend Thibault, plus rien n'a bougé depuis `watchdog.minutes` (agent fini sans suite, gate green passé et Victor jamais lancé, gate rejoué que personne n'a lu) | **reprends la boucle** (**/feature :** `pipeline.sh next` ; **/fix :** l'étape qu'il nomme, la première non `PASSED` de `fix.json`) et lance la suite dans ce même tour : elle ne dépend pas de lui. Une ligne dans la session (bloc « ce que tu tranches sans lui » : arrêt constaté depuis quand, ce qui a été relancé) |
-| `waiting_thibault` | `waiting` posé (`ask`), une permission ou une question en attente dans la session, ou une étape `FAILED` | `alert: true` (plus de `watchdog.minutes`) → `PushNotification` d'une ligne : ce qu'on attend de lui (le texte de `waiting`) et depuis quand, au plus une fois par `watchdog.renotify_minutes` ; sinon rien. Jamais de décision à sa place |
-| `done` | pipeline terminé (**/fix :** `stages.evidence` `PASSED`) | `CronDelete` de `watchdog_cron` |
+| `waiting_thibault` | `waiting` posé (`ask`), une permission ou une question en attente dans la session, ou une étape `FAILED` | rien : fin du tour, sans aucun texte ni `PushNotification`. Le script l'a notifié s'il le fallait (« notifié : oui » ou « déjà à HH:MM »). Si `à faire` dit que le cron aurait dû être supprimé : `CronDelete`, toujours sans texte. Jamais de décision à sa place |
+| `done` | pipeline terminé (**/fix :** `stages.evidence` `PASSED`) | `CronDelete` de `watchdog_cron`, sans texte |
 
-Pour que le verdict soit juste : **un tour qui finit sur une question au dev pose toujours `ask`
-d'abord** — **/feature :** `pipeline.sh ask <nom> "<ce qu'on attend de lui>"` (cadrage en discussion
-compris : « cadrage : à toi de répondre »), effacé par `gate` ou `ask <nom> ""` à sa réponse ; **/fix :**
-`python3 ~/.claude/scripts/fix/fix.py ask <nom> "<ce qu'on attend de lui>"`, vidé (`ask <nom> ""`) à sa
-réponse. Sans ça, le watchdog prend son silence pour un blocage et relance.
+**Pendant une question, le cron ne tourne pas.** Un réveil pendant une attente ne sert à rien : la suite
+dépend de Thibault, et le rappel est fait par `watchdog.sh`. Donc :
+
+- **Un tour qui finit sur une question au dev pose toujours `ask` d'abord** — **/feature :**
+  `pipeline.sh ask <nom> "<ce qu'on attend de lui>"` (cadrage en discussion compris : « cadrage : à toi de
+  répondre ») ; **/fix :** `python3 ~/.claude/scripts/fix/fix.py ask <nom> "<ce qu'on attend de lui>"`.
+  Sa ligne `watchdog` dit de faire `CronDelete <id>` puis `watchdog-cron <nom> none` (**/fix :** `fix.py
+  set <nom> watchdog_cron none`) : fais-le dans ce tour, avant la question. Sans LaunchAgent, elle dit de
+  garder le cron : c'est alors le seul rappel.
+- **À sa réponse**, efface l'attente — **/feature :** `gate` ou `ask <nom> ""` ; **/fix :** `ask <nom> ""`.
+  Sa ligne `watchdog` dit de recréer le cron : même `CronCreate` qu'à l'étape 0 (`CronList` d'abord), puis
+  `watchdog-cron <nom> <id>` (**/fix :** `fix.py set <nom> watchdog_cron <id>`).
+
+Sans `ask`, le watchdog prend son silence pour un blocage et relance.

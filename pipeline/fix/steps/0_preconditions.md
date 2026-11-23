@@ -51,15 +51,16 @@ Création comme reprise, une fois par session, avant l'étape que donne `steps.p
      `"*/30 * * * *"`, minute de départ décalée). `prompt` = le texte court ci-dessous, **jamais**
      `/fix <nom> watchdog`, qui recopie tout `fix.md` à chaque réveil (ADR 0005, amendement 4) :
      ```
-     Watchdog <nom> : bash ~/.claude/scripts/fix_gauntlet.sh watchdog <nom>. working ou idle → fin
-     du tour, sans message. stalled → reprends à l'étape qu'il nomme, dans ce tour ; relis
-     ~/.claude/commands/fix.md si tu ne l'as plus en tête. waiting_thibault avec alert: true →
-     PushNotification d'une ligne, au plus une fois par watchdog.renotify_minutes. done → CronDelete
-     de watchdog_cron. Détail : fix.md, « Watchdog ».
+     Watchdog <nom> : bash ~/.claude/scripts/fix_gauntlet.sh watchdog <nom> --session. Fais ce que dit
+     sa ligne « à faire », rien d'autre. Sauf stalled : fin du tour sans aucun texte ni PushNotification
+     (le script rappelle le dev lui-même). stalled → reprends à l'étape qu'il nomme, dans ce tour ; relis
+     ~/.claude/commands/fix.md si tu ne l'as plus en tête. Détail : conduite.md, « Watchdog ».
      ```
      Garde l'id : `python3 ~/.claude/scripts/fix/fix.py set <nom> watchdog_cron <id>`. Il ne se déclenche que session inactive. Il expire au
      bout de 7 jours : en reprise, recrée-le (`CronList` d'abord, pas de doublon). Un cron de ce fix dont
-     le prompt est encore `/fix <nom> watchdog` (ancien format) : `CronDelete`, puis recrée-le.
+     le prompt est encore `/fix <nom> watchdog` ou n'a pas `--session` (anciens formats) : `CronDelete`,
+     puis recrée-le. Pendant une question au dev, il n'existe pas : `ask` dit de le supprimer, sa réponse
+     de le recréer (`conduite.md`, « Watchdog »).
   2. `bash ~/.claude/scripts/watchdog.sh register <worktree> <nom> --fix` : la veille hors session suit
      le fix même session fermée ou bloquée sur une permission. « LaunchAgent absent » → dis-le une fois
      avec le bloc « ce que tu tranches sans lui ».

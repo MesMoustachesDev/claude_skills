@@ -87,16 +87,17 @@
      conversation à chaque réveil, et une session qui reçoit ces réveils n'est plus compactée
      (ADR 0005, amendement 4) :
      ```
-     Watchdog <nom> : bash ~/.claude/scripts/pipeline.sh watchdog <nom>. working ou idle → fin du
-     tour, sans message. stalled → reprends la boucle (pipeline.sh next <nom>) dans ce tour ; relis
-     ~/.claude/commands/feature.md si tu ne l'as plus en tête. waiting_thibault avec alert: true →
-     PushNotification d'une ligne, au plus une fois par watchdog.renotify_minutes. done → CronDelete
-     de watchdog_cron. Détail : feature.md, « Watchdog ».
+     Watchdog <nom> : bash ~/.claude/scripts/pipeline.sh watchdog <nom> --session. Fais ce que dit sa
+     ligne « à faire », rien d'autre. Sauf stalled : fin du tour sans aucun texte ni PushNotification (le
+     script rappelle Thibault lui-même). stalled → reprends la boucle (pipeline.sh next <nom>) dans ce
+     tour ; relis ~/.claude/commands/feature.md si tu ne l'as plus en tête. Détail : conduite.md, « Watchdog ».
      ```
      Garde l'id : `pipeline.sh watchdog-cron <nom> <id>`. Il ne se déclenche que session
      inactive : il ne coupe jamais un tour. Il expire au bout de 7 jours : en reprise, recrée-le
      (`CronList` d'abord, pas de doublon). Un cron de cette feature dont le prompt est encore
-     `/feature <nom> watchdog` (ancien format) : `CronDelete`, puis recrée-le.
+     `/feature <nom> watchdog` ou n'a pas `--session` (anciens formats) : `CronDelete`, puis recrée-le.
+     Pendant une question à Thibault, il n'existe pas : `ask` dit de le supprimer, sa réponse de le
+     recréer (`conduite.md`, « Watchdog »).
   2. `bash ~/.claude/scripts/watchdog.sh register <worktree> <nom>` : la veille hors session
      (LaunchAgent, voir `init.md`) suit la feature même session fermée ou bloquée sur une permission.
      S'il répond « LaunchAgent absent », dis-le une fois avec le bloc « ce que tu tranches sans lui » :

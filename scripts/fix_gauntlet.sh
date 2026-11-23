@@ -6,7 +6,7 @@
 #   fix_gauntlet.sh <profil|check> <nom>
 #   fix_gauntlet.sh list
 #   fix_gauntlet.sh after <profil> <nom>  = fix/fix.py after <nom> <profil> (attend le hook, et l'agent si rouge)
-#   fix_gauntlet.sh watchdog <nom> [--json] [--notify]  le fix est-il bloqué ? (fix/watchdog.py, ADR 0005)
+#   fix_gauntlet.sh watchdog <nom> [--json] [--notify|--session]  le fix est-il bloqué ? (fix/watchdog.py, ADR 0005)
 #   fix_gauntlet.sh report <nom> [étape]   rapport HTML pour le dev (.claude/fixes/<nom>/report.html)
 #
 # Exit 0 si tout est vert, 1 sinon. Écrit .claude/fixes/<nom>/.gauntlet/last_<profil>.{log,json}.

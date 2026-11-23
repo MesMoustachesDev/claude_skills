@@ -10,9 +10,11 @@
 #   watchdog.sh uninstall                   retire le LaunchAgent
 #
 # Deux veilleurs se complètent. Dans la session de l'orchestrateur, un CronCreate envoie un prompt court
-# (pipeline.sh watchdog, ou fix_gauntlet.sh watchdog) quand la session est inactive : c'est lui qui relance la suite. Celui-ci tourne même session
-# fermée ou bloquée sur une permission (un cron de session ne se déclenche que session inactive) : il ne
-# relance rien, il prévient Thibault (notify.sh) de ce qui est attendu. Liste suivie :
+# (pipeline.sh watchdog --session, ou fix_gauntlet.sh watchdog --session) quand la session est inactive : c'est
+# lui qui relance la suite. Il est supprimé pendant une question à Thibault (ADR 0005, amendement 10) : le rappel,
+# c'est celui-ci. Il tourne même session fermée ou bloquée sur une permission : il ne relance rien, il prévient
+# Thibault (notify.sh) de ce qui est attendu, une fois par watchdog.renotify_minutes (.watchdog.json, partagé
+# avec --session). Liste suivie :
 # ~/.claude/state/feature_watchdog.tsv (worktree<TAB>nom<TAB>feature|fix ; sans 3e colonne : feature).
 # Un pipeline terminé ou un worktree disparu en sort.
 set -u
@@ -69,5 +71,5 @@ EOF
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
     launchctl bootstrap "gui/$(id -u)" "$PLIST" && echo "LaunchAgent $LABEL : scan toutes les $min min" ;;
   uninstall) launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null; rm -f "$PLIST"; echo "LaunchAgent retiré" ;;
-  *) sed -n '2,17p' "${BASH_SOURCE[0]}"; [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; exit $? ;;
+  *) sed -n '2,19p' "${BASH_SOURCE[0]}"; [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; exit $? ;;
 esac
