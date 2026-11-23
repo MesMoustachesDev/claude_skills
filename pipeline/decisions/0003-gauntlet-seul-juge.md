@@ -4,7 +4,7 @@ Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25),
 (trous du gauntlet, plus bas), le 2026-11-17 (checks d'avertissement, plus bas), le 2026-11-19 (verrou de l'état)
 et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état,
 puis trous communs à `/feature` et `/fix`, puis sous-commandes typées de `pipeline.sh`), le 2026-11-23 (`advance` :
-le verdict joué par le script avant `pass`)
+le verdict joué par le script avant `pass` ; puis le hook de Romain écrit `review_report`, plus `review`)
 Où elle vit : `scripts/gauntlet.sh` et `scripts/gauntlet/` (profils, checks) · `hooks/pipeline-gate.sh`
 (gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, par des sous-commandes typées et un
 `set` à liste fermée, et les `accepted` / `outcome` des rapports d'agent ; sous le verrou de
@@ -161,3 +161,13 @@ Au rapport d'un agent, l'orchestrateur enchaînait `next --after`, le verdict (`
 n'écrit rien. Il refuse une étape que la feature n'a pas atteinte. `pass` reste pour les cas que l'étape décrit sans
 verdict (1d sans candidat, evidence). `next` donne aussi, en un appel, le texte de l'étape, le prompt de lancement
 rempli et cette commande de clôture (point 17 du plan de refacto).
+
+## Amendement du 2026-11-23 : le hook de Romain n'écrit plus `stages.review`
+
+Le hook de fin de Romain (`feature-reviewer`) jouait le profil `review`, qui ne vérifie que le format de
+`review.json`, et écrivait donc `stages.review = PASSED` même avec une critique ouverte : `next` passait aux
+suggestions alors que `review_verdict` était rouge. Seul `advance review` jouait le verdict, sur la même clé. Désormais
+le hook joue `review_report` et écrit `stages.review_report`, comme `fix-gate.sh` pour Victor ; `stages.review` ne
+s'écrit que par `advance <nom> review`, qui attend `review_report = PASSED`, joue `review_verdict` et ne passe que
+vert. L'orchestrateur ne change rien : au rapport de Romain, `advance review`, rouge → la boucle de l'étape 6.
+Test : `scripts/gauntlet/tests/test_hook_review_verdict.sh`.

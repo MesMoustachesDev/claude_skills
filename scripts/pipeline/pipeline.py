@@ -455,7 +455,7 @@ ADVANCE = {
     "test_plan": "hook:test_plan",
     "test_plan_review": (None, "tests_review", ["tests_review_verdict"]),
     "dedup_clean": (None, "dedup", ["dedup_verdict"]),
-    "review": (None, "review", ["review_verdict"]),
+    "review": (None, "review_report", ["review_verdict"]),
     "clean": "hook:clean",
     "harden": "hook:harden",
     "qa": "hook:qa",
@@ -1829,7 +1829,8 @@ def cmd_replay(c, args):
 
 
 # Verdicts que hooks/pipeline-gate.sh écrit au nom du gauntlet (hook-verdict), un par agent qui s'arrête.
-HOOK_PROFILES = REPLAY_PROFILES | {"spec_lint", "review", "dedup", "spec_review", "tests_review"}
+# Romain écrit review_report (le format), jamais stages.review : la revue ne passe que par advance, verdict vert.
+HOOK_PROFILES = REPLAY_PROFILES | {"spec_lint", "review_report", "dedup", "spec_review", "tests_review"}
 HOOK_STATUSES = {"PASSED", "RED", "FAILED"}
 
 

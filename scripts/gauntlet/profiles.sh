@@ -64,7 +64,7 @@ Profils (étape → checks) :
   clean      green + metrics + maintenabilité fixable + coverage
   maintain   maintenabilité complète (fixable + deps_features pub_health) — lu par le reviewer, utilisable en audit
   pr         revue de branche (pr_gauntlet.sh) : intégrité + qualité + maintenabilité + coverage, périmètre = diff ; pr_mutation = + mutation
-  review     review_report          (hook du reviewer ; verdict : review_verdict)
+  review     review_report          (le hook du reviewer joue review_report ; verdict : review_verdict, par advance)
   harden     test analyze tests_added test_freeze_check:additive mutation
   qa         qa
   polish     = clean                (hook de feature-polisher, étape 8c sur demande)

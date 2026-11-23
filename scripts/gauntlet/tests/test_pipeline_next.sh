@@ -99,7 +99,7 @@ p next x --json; OUT="$(jq -r .key <<<"$OUT")"; expect_out contracts_draft "la s
 need_fvm
 echo "advance d'une étape jugée par un verdict : review"
 TOUR='"tour":[{"layer":"vue","file":"lib/a","what":"a"},{"layer":"state","file":"lib/b","what":"b"}]'
-pipeline "$R" x "{$P,\"stages\":{$UPTO_GREEN,$(ok clean),$(ok dedup_clean),\"review\":{\"status\":\"PASSED\",\"at\":\"$NOW\"}},$HG}"
+pipeline "$R" x "{$P,\"stages\":{$UPTO_GREEN,$(ok clean),$(ok dedup_clean),\"review_report\":{\"status\":\"PASSED\",\"at\":\"$NOW\"}},$HG}"
 printf '{"critical":[{"id":"C1","file":"lib/a.dart","line":1,"problem":"p","fix":"f"}],"suggestions":[],"missing_tests":[],%s}\n' "$TOUR" > "$D/review.json"
 cp "$PIPE" "$TMP_ROOT/before.json"
 p advance x review

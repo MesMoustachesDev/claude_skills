@@ -22,7 +22,9 @@ case "$agent" in
   feature-test-writer-data|feature-test-writer-presentation) profile="red_${agent##*-}" ;;
   feature-implementer-data|feature-implementer-presentation) profile="green_${agent##*-}" ;;
   feature-cleaner)     profile=clean ;;
-  feature-reviewer)      profile=review ;;        # format du rapport seulement ; le verdict est lu par l'orchestrateur
+  # Romain : format du rapport seulement, sous son propre nom (comme fix-gate.sh pour Victor) ; stages.review ne
+  # s'écrit que par `pipeline.sh advance <nom> review`, qui joue review_verdict.
+  feature-reviewer)      profile=review_report ;;
   feature-dedup)         profile=dedup ;;         # idem
   feature-spec-critic)   profile=spec_review ;;   # idem
   feature-test-reviewer) profile=tests_review ;;  # idem
