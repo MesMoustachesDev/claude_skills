@@ -131,7 +131,10 @@ règles gagnent ; sur un contrat (signature, type), le code de Thibault gagne.
 - `extend` : **pas de scaffold.** Tu ajoutes dans le package existant : nouveaux fichiers là où la
   structure les attend, nouvelles méthodes dans les interfaces existantes (et leur stub dans l'impl),
   nouveaux events/states, nouvelles clés. Tu ne réécris pas ce qui existe, tu ne renommes rien : le
-  gate `stub_check` ne regarde que les méthodes **ajoutées** (périmètre = diff), et le gate `reinvented`
+  gate `stub_check` ne regarde que les méthodes **ajoutées** (périmètre = diff), dans le package et dans
+  chaque package de `writes.extra` dont tu modifies le code. Un package hors de ta zone n'est pas à forcer :
+  le hook le refuse, tu t'arrêtes et tu le nommes dans ton rapport (l'orchestrateur l'ouvre par
+  `pipeline.sh extra`). Le gate `reinvented`
   compare tes ajouts au reste du package aussi. Si le package n'a pas de `README.md`, c'est le moment
   de le créer (4b) — un package legacy sans README ne passera pas `package_readme`.
 

@@ -238,20 +238,21 @@ run_dart_tool() { # run_dart_tool <script.dart> <args...>
   (cd "$APP_ROOT" && $DART --packages="$DART_TOOLS/.dart_tool/package_config.json" "$DART_TOOLS/bin/$script" "$@")
 }
 
-# stub_check — après ARCHITECT : chaque méthode des fichiers stub.include est `throw UnimplementedError()`.
+# stub_check — après ARCHITECT : chaque méthode des fichiers stub.include est `throw UnimplementedError()`, dans
+# le package de la feature et dans chaque package de writes.extra dont le code a changé (each_src_package).
 check_stub_check() {
   ensure_dart_tools || return 1
+  each_src_package stub_check_pkg
+}
+# stub_check_pkg — le package courant : 0 ok, 1 méthode implémentée, 3 aucun fichier de stub.include dans le périmètre.
+stub_check_pkg() {
   # Périmètre de la passe : lors d'un rejeu (pass_base), le code implémenté par une passe validée n'est
   # plus un stub et n'a pas à l'être.
   local files SCOPE_FILE SCOPE_ALL; use_pass_scope
   files="$(expand_globs "$PKG_DIR" $(cfg_list stub.include | tr '\n' ' ') | drop_generated)"
-  if [ -z "$files" ]; then ko "aucun fichier ne correspond à stub.include"; return 1; fi
   # mode extend : seules les méthodes ajoutées doivent être des stubs
-  files="$(printf '%s\n' "$files" | filter_scope_files "$PKG_REL/")"
-  if [ -z "$files" ] && [ -n "${PASS_BASE:-}" ]; then
-    info "aucun fichier d'implémentation du package modifié $(pass_label) : le rejeu ne pose pas de contrat ici"; return 0
-  fi
-  if [ -z "$files" ]; then ko "aucun fichier d'implémentation dans le périmètre — l'architect n'a posé aucun contrat"; return 1; fi
+  [ -n "$files" ] && files="$(printf '%s\n' "$files" | filter_scope_files "$PKG_REL/")"
+  if [ -z "$files" ]; then info "$PKG_REL : aucun fichier de stub.include dans le périmètre"; return 3; fi
   info "$(printf '%s\n' "$files" | wc -l | tr -d ' ') fichier(s) inspecté(s)"
   scope_for_tool "$PKG_REL/" "$GAUNTLET_OUT/scope_pkg.txt"
   # Version de base des fichiers modifiés : une méthode existante dont la signature change n'est pas un

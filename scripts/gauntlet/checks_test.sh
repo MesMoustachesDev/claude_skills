@@ -46,6 +46,32 @@ extra_changed_packages() {
 }
 
 extra_test_packages() { extra_changed_packages $(stack_list test_dirs | tr '\n' ' '); }
+#   extra_src_packages     : code (src_dirs) modifié → stub_check (les contrats posés par l'architect y sont jugés).
+extra_src_packages() { extra_changed_packages $(stack_list src_dirs | tr '\n' ' '); }
+
+# each_src_package <fonction> — stub_check : <fonction> (0 ok, 1 échec, 3 rien à juger dans le périmètre) sur le
+# package de la feature puis sur chaque package de extra_src_packages. Une feature extend pose parfois tous ses
+# contrats dans un package de writes.extra (cas réels : un assembleur d'objets, un gestionnaire de consentement) :
+# le package de la feature n'a alors rien à juger, ce n'est pas un échec. Il en faut un au moins qui juge.
+each_src_package() {
+  local fn="$1" extras pkg r rc=0 judged=0
+  extras="$(extra_src_packages)"
+  [ -n "$extras" ] && info "package $PKG_REL"
+  "$fn"; r=$?
+  case "$r" in 0) judged=1 ;; 3) ;; *) judged=1; rc=1 ;; esac
+  while IFS= read -r pkg; do
+    [ -n "$pkg" ] || continue
+    info "package $pkg (writes.extra, code modifié par la feature)"
+    with_package "$pkg" "$fn"; r=$?
+    case "$r" in 0) judged=1 ;; 3) ;; *) judged=1; rc=1 ;; esac
+  done <<< "$extras"
+  [ "$judged" = 1 ] && return $rc
+  if [ -n "${PASS_BASE:-}" ]; then
+    info "aucun fichier d'implémentation modifié $(pass_label) : le rejeu ne pose pas de contrat ici"; return 0
+  fi
+  ko "aucun fichier d'implémentation dans le périmètre ($PKG_REL${extras:+ et packages de writes.extra modifiés}) — l'architect n'a posé aucun contrat"
+  return 1
+}
 
 # each_extra_package <liste> <commande…> — <commande> sur chaque package que rend <liste>
 # (extra_changed_packages | extra_test_packages), via with_package. Échoue si elle échoue sur l'un d'eux.

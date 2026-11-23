@@ -140,7 +140,7 @@ case "$agent" in
   feature-architect)
     is_test_path && hook_deny "architect : les tests sont écrits par le test-writer, pas par toi.$via"
     match "$rel" $pkg_src $pkg_manifests "$PKG_REL/README.md" "$PKG_REL/maestro/*" $MANIFESTS $extra \
-      || hook_deny "architect : zone autorisée = $(label $pkg_src), $PKG_REL/README.md, $(label $MANIFESTS)${extra:+, $extra}. Refusé : $rel$via"
+      || hook_deny "architect : refusé : $rel, hors de la zone de la feature. Un autre package n'est ouvert que par l'orchestrateur (pipeline.sh extra $feature '<package>/lib/**') : ne réessaie pas, arrête-toi et nomme dans ton rapport le package et la raison ; le gate jugera ses stubs avec ceux du package. Zone autorisée = $(label $pkg_src), $PKG_REL/README.md, $(label $MANIFESTS)${extra:+, $extra}.$via"
     ;;
   feature-test-planner)
     match "$rel" "$FEAT_REL/tests_plan.json" \

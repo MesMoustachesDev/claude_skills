@@ -282,16 +282,15 @@ VIEW_USECASE_KT_RE='(^|[^A-Za-z0-9_])[A-Z][A-Za-z0-9_]*(Usecase|UseCase)([^A-Za-
 # abstraite ou d'interface (sans corps) n'a rien à prouver. Mode extend, rejeu : seules les fonctions absentes de la
 # base comptent (une signature existante qui change n'est pas un contrat neuf). Lecture au niveau du texte, sans
 # compilateur : une fonction locale ou une lambda nommée `fun` dans un corps compte aussi.
-check_stub_check() {
+check_stub_check() { each_src_package stub_check_pkg; }
+# stub_check_pkg — le module courant (celui de la feature, puis chaque package de writes.extra dont le code a
+# changé) : 0 ok, 1 fonction implémentée, 3 aucun fichier de stub.include dans le périmètre.
+stub_check_pkg() {
   local files SCOPE_FILE SCOPE_ALL f base_names bad="" n=0; use_pass_scope
   # shellcheck disable=SC2046
   files="$(expand_globs "$PKG_DIR" $(cfg_list stub.include | tr '\n' ' ') | drop_generated)"
-  [ -n "$files" ] || { ko "aucun fichier ne correspond à stub.include"; return 1; }
-  files="$(printf '%s\n' "$files" | filter_scope_files "$PKG_REL/")"
-  if [ -z "$files" ] && [ -n "${PASS_BASE:-}" ]; then
-    info "aucun fichier d'implémentation du package modifié $(pass_label) : le rejeu ne pose pas de contrat ici"; return 0
-  fi
-  [ -n "$files" ] || { ko "aucun fichier d'implémentation dans le périmètre — l'architect n'a posé aucun contrat"; return 1; }
+  [ -n "$files" ] && files="$(printf '%s\n' "$files" | filter_scope_files "$PKG_REL/")"
+  [ -n "$files" ] || { info "$PKG_REL : aucun fichier de stub.include dans le périmètre"; return 3; }
   for f in $files; do
     n=$((n + 1))
     base_names=""

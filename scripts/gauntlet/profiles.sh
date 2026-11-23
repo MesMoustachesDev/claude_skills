@@ -59,7 +59,7 @@ Profils (étape → checks) :
              côté présentation seulement), jugés sur la couche (data = lib|test/src/{data,domain,injection},
              presentation = le reste) ; sorties dans .gauntlet/<couche>/
   packages de writes.extra modifiés par la feature (depuis la base ; pipeline seulement, pas sous GAUNTLET_PACKAGE) :
-             lib/ ou test/ modifié → analyze, format ; test/ modifié (tests de la feature) → aussi test, red_check,
+             lib/ ou test/ modifié → analyze, format ; lib/ modifié → stub_check ; test/ modifié (tests de la feature) → aussi test, red_check,
              test_freeze_check, test_names, coverage ; couche comprise ; sorties dans .gauntlet[/<couche>]/packages/<pkg>/
   clean      green + metrics + maintenabilité fixable + coverage
   maintain   maintenabilité complète (fixable + deps_features pub_health) — lu par le reviewer, utilisable en audit
