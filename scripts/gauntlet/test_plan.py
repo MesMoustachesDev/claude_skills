@@ -226,20 +226,35 @@ def test_files(tdir: Path, kotlin: bool):
     return sorted(p for p in tdir.rglob('*.kt') if tdir.name == 'androidTest' or re.search(r'Tests?\.kt$', p.name))
 
 
-def show_at(root: Path, rev: str, rel: str) -> str:
+def submodule_git(root: Path, sub: str) -> list[str]:
+    """La commande git qui lit l'historique du sous-module <sub> : son propre dépôt s'il est extrait comme tel,
+    sinon modules/<sub> du dépôt commun. Le banc de rejeu pose un sous-module en simple copie (git archive) :
+    un `git` lancé dedans lirait le projet, qui n'a pas les commits du sous-module."""
+    top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=root / sub, capture_output=True, text=True)
+    if top.returncode == 0 and Path(top.stdout.strip()).resolve() == (root / sub).resolve():
+        return ['git', '-C', str(root / sub)]
+    common = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], cwd=root,
+                            capture_output=True, text=True)
+    modules = Path(common.stdout.strip()) / 'modules' / sub
+    return ['git', '--git-dir', str(modules)] if common.returncode == 0 and modules.is_dir() else []
+
+
+def show_at(root: Path, rev: str, rel: str, git: list[str] | None = None) -> str:
     """Contenu de <rel> à <rev>, '' s'il n'existait pas. Un fichier dans un sous-module se lit dans le
     sous-module, au commit qu'il avait à <rev> : `git show <rev>:<rel>` ne voit pas dans un sous-module,
     et tous ses tests compteraient sinon comme écrits."""
-    run = subprocess.run(['git', 'show', f'{rev}:{rel}'], cwd=root, capture_output=True, text=True)
+    git = git or ['git', '-C', str(root)]
+    run = subprocess.run([*git, 'show', f'{rev}:{rel}'], capture_output=True, text=True)
     if run.returncode == 0:
         return run.stdout
     parts = rel.split('/')
     for i in range(1, len(parts)):
         sub = '/'.join(parts[:i])
-        tree = subprocess.run(['git', 'ls-tree', rev, '--', sub], cwd=root, capture_output=True, text=True)
+        tree = subprocess.run([*git, 'ls-tree', rev, '--', sub], capture_output=True, text=True)
         fields = tree.stdout.split()
         if tree.returncode == 0 and len(fields) >= 3 and fields[0] == '160000':  # gitlink : un sous-module
-            return show_at(root / sub, fields[2], '/'.join(parts[i:]))
+            inner = submodule_git(root, sub)
+            return show_at(root / sub, fields[2], '/'.join(parts[i:]), inner) if inner else ''
     return ''
 
 
