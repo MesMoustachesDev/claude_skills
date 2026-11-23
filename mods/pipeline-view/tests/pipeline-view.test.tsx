@@ -4,7 +4,7 @@ import { activityOf, describeActivity, parseActivity, pipelineTarget } from '../
 import { attribute, parseNameStatus, parsePorcelain, parseWrites, sessionOfTranscript } from '../hooks/attribution'
 import { commonPrefix, latestRun, parseMaestroReport, parseTestReport, shotLabel, testStateOf } from '../hooks/evidence'
 import { cadrageGherkin, specGherkin } from '../hooks/gherkin'
-import { parseState } from '../hooks/model'
+import { orderKeys, parseState, stageOwner } from '../hooks/model'
 import { MAX_DOC, contractFiles, fixPlanMarkdown, sourcesFor, toDoc, waitingOf } from '../hooks/pending'
 import { ago, discussionFallback, parseRecap, progress, sinceLines } from '../hooks/recap'
 import { isThibaultPrompt, parseSeen, seenFile } from '../hooks/seen'
@@ -649,6 +649,25 @@ test('l’encart montre la spec et sa critique quand la spec attend Thibault', a
   await ui.unmount()
 })
 
+test('/feature : le rapport de Romain a son libellé, juste avant le verdict, comme dans /fix', () => {
+  const feature = parseState('feature', 'two_factor_login', JSON.stringify({
+    stages: {
+      review: { status: 'PASSED', at: '2026-10-14T10:05:00Z' },
+      review_report: { status: 'PASSED', at: '2026-10-14T10:00:00Z' },
+      dedup_clean: { status: 'PASSED', at: '2026-10-14T09:00:00Z' },
+    },
+  }), 5)!
+  expect(feature.stages.map(s => [s.key, s.label])).toEqual([
+    ['dedup_clean', 'dedup clean'],
+    ['review_report', 'rapport review'],
+    ['review', 'review'],
+  ])
+  expect(orderKeys('feature').indexOf('review_report')).toBe(orderKeys('feature').indexOf('review') - 1)
+  expect(stageOwner('feature', 'review_report')).toBe('Romain')
+  const fix = parseState('fix', 'crash', JSON.stringify({ stages: { review_report: { status: 'PASSED', at: '2026-10-14T10:00:00Z' } } }), 5)!
+  expect(fix.stages[0]?.label).toBe(feature.stages[1]?.label)
+})
+
 test('à lire : documents par étape, étape d’un fix, plan de correction', () => {
   expect(sourcesFor('feature', 'hg.suggestions').map(([, label]) => label)).toEqual(['revue'])
   expect(sourcesFor('feature', 'hg.contracts')[0]?.[0]).toBe('@contracts')
@@ -813,9 +832,9 @@ test('recap : ce qui a bougé depuis le dernier passage, avancement, durée', ()
   expect(sinceLines(broken, null)).toHaveLength(3)
   expect(sinceLines(broken, null)).not.toContain('review ✓ (Romain)')
   const four = { ...snap, stages: [...snap.stages, { key: 'clean', label: 'clean', status: 'SKIPPED', attempts: 0, at: '' }] }
-  // Le dénominateur est tout le pipeline, pas les étapes déjà écrites : 15 étapes, une sautée.
-  expect(progress(four)).toBe('2/14')
-  expect(progress(snap)).toBe('2/15')
+  // Le dénominateur est tout le pipeline, pas les étapes déjà écrites : 16 étapes, une sautée.
+  expect(progress(four)).toBe('2/15')
+  expect(progress(snap)).toBe('2/16')
   expect(ago(2 * 86_400_000)).toBe('il y a 2 j')
   expect(ago(3 * 3_600_000)).toBe('il y a 3 h')
   expect(ago(5 * 60_000)).toBe('il y a 5 min')
@@ -873,7 +892,7 @@ test('reprendre le fil : but, étape, attente, ce qui a bougé depuis le dernier
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await textOf(ui, /^Reprendre le fil/)).toBe('Reprendre le fil · two_factor_login · vu il y a 2 j')
   expect(await textOf(ui, /^But/)).toBe('But      Se connecter avec un second facteur')
-  expect(await textOf(ui, /^Étape/)).toBe('Étape    1 — Spec, critique, point d’étape « spec » (Sophie) · 2/15')
+  expect(await textOf(ui, /^Étape/)).toBe('Étape    1 — Spec, critique, point d’étape « spec » (Sophie) · 2/16')
   expect(await textOf(ui, /^T'attend/)).toBe("T'attend Valide la spec")
   expect(await textOf(ui, /^Depuis/)).toBe('Depuis   impl (vert) ✗ (Ivan)')
   expect(await textOf(ui, /^Décidé/)).toBe('Décidé   • code par SMS')
