@@ -134,6 +134,13 @@ Rends une fois par fond la partie téléphone, puisque son fond change avec l'ac
 Surlignage d'un mot (`.hl::before` en `z-index:-1`) : mets `isolation:isolate` sur `.hl`, sinon la couleur
 passe derrière le fond de la scène et le mot devient illisible.
 
+**Un seul plat du début à la fin.** Le plat de l'accroche (plan stock), celui de l'écran dessiné (la vidéo
+TikTok, la photo) et celui des vraies images de l'app sont le même. Lardons dans l'accroche puis une crêpe
+extraite, c'est incohérent et ça se voit. Pars des vraies images de l'app (le plat filmé), puis choisis les
+plans stock qui montrent ce plat ou sa préparation (ses ingrédients, son geste) ; sinon filme une autre
+recette dans l'app. Même règle pour la liste dessinée : ce sont les ingrédients de ce plat. Un plan repris
+d'une autre vidéo (la montre qui affiche une autre recette) n'entre que s'il montre le même plat.
+
 Contenu inventé (créateur, légende, recette dessinée) : jamais un pseudo qui pourrait être un vrai compte
 (`@ta.recette.preferee`, pas `@chez.margaux`), jamais une statistique inventée présentée comme vraie.
 Chaque promesse à l'écran doit exister dans l'app (la config liste les interdites) ; ce que tu as vu
