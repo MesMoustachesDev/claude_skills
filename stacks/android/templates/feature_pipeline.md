@@ -156,6 +156,9 @@ android.build = ./gradlew :app:assembleDebug
 android.apk = app/build/outputs/apk/debug/app-debug.apk
 # cli : l'AVD de QA démarre par Android CLI (`android emulator start --headless`) ; vide : l'émulateur du SDK.
 android.emulator =
+# Projet à plusieurs apps (montre et téléphone…) : ces valeurs sont celles de l'app principale. Une feature
+# d'une autre app pose les siennes dans pipeline.json → qa_app (pipeline.sh qa-app <nom> android --build …
+# --apk … --app-id … --avd … --flows …). Données à remettre entre deux flows : seed.sh dans le dossier de flows.
 
 rules.none =
 ```

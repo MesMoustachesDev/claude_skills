@@ -85,8 +85,25 @@ jamais le modèle ni un autre simulateur booté : ils appartiennent à d'autres 
   vérifie-le d'une capture, puis `pipeline.sh devices <feature> <plateforme> prepared-done`. Sans ça le gate
   `qa` est rouge. Tes flows ne font alors **pas** `clearState: true` : ils effaceraient l'état préparé.
   Un état que tu ne peux pas atteindre : dis-le dans `qa.md`, ne coche pas `prepared-done`.
-- `reuse` : l'appareil nommé (`qa_devices.<pf>.device`), et lui seul. Il n'est pas à toi : ne le
-  supprime pas, ne le réinitialise pas, pas de `clearState` si Thibault l'a préparé.
+- `reuse` : l'appareil nommé (`qa_devices.<pf>.device`), et lui seul : un serial, ou un nom d'AVD
+  dont le gate reprend l'instance qui tourne. Il n'est pas à toi : ne le supprime pas, ne le
+  réinitialise pas, pas de `clearState` si Thibault l'a préparé.
+
+**Autre app que celle de la config** (`pipeline.json → qa_app`, ton prompt le rappelle) : le gate
+construit, installe et lance l'app de `qa_app.android` (build, APK, appId, AVD), et prend les flows dans
+`qa_app.flows` au lieu de `<package>/maestro/`. Écris-les là. Le dossier peut être partagé avec d'autres
+features : chaque flow porte le tag de la feature (`tags: [<feature>]` dans l'en-tête), et `config.yaml`
+la sélectionne (`includeTags: [<feature>]`) ; le gate ne compte et ne joue que les flows retenus.
+
+**Données entre deux flows** (un flow qui supprime, vide ou modifie ce que le suivant suppose) : un
+`seed.sh` dans le dossier de flows. Le gate joue alors les flows un par un, dans l'ordre et la sélection
+de `config.yaml`, et lance avant chacun `bash seed.sh <flow> <plateforme> <appareil> <appId>` depuis la
+racine du repo (aussi `QA_FLOW`, `QA_PLATFORM`, `QA_DEVICE`, `APP_ID`, `QA_FLOWS_DIR`). Il remet la base
+dans l'état que ce flow suppose : `adb -s "$3" shell am force-stop "$4"`, puis la base de test poussée
+(`adb push seed/<flow>.db /data/local/tmp/` et `adb shell run-as "$4" cp /data/local/tmp/<flow>.db
+databases/<base>`), ou des requêtes `sqlite3` sur une copie. Les fichiers de seed vivent à côté, dans
+`seed/`, jamais un identifiant en clair. Un seed qui sort ≠ 0 rougit son flow, qui n'est pas joué ; la
+sortie est dans `qa/<plateforme>/seed.log`.
 
 **3. Regarde chaque capture.** `Read` le `.png` — c'est l'étape qui compte. Pour chacune :
 mise en page, texte tronqué ou débordant, état attendu réellement affiché, bouton hors écran,

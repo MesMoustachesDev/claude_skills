@@ -113,6 +113,7 @@ pose du cron et de la veille hors session : `00_preconditions.md`, « Watchdog �
 | Watchdog | `pipeline.sh watchdog <nom>` (verdict) · `~/.claude/scripts/watchdog.sh` (veille hors session, LaunchAgent) |
 | Fichiers non versionnés du worktree | `~/.claude/scripts/worktree_untracked.sh <worktree>` (`worktree.copy_untracked`) |
 | Appareils QA | `pipeline.sh devices <nom>` (preflight, `qa_devices`) · `gauntlet.sh qa_device <nom>` |
+| App jouée par la QA | `pipeline.sh qa-app <nom> android --build … --apk … [--app-id] [--app-dir] [--avd] [--flows]` (`qa_app` : package hors de l'app de la config) |
 | Rapport pour le dev | `~/.claude/scripts/gauntlet.sh report <nom> <étape>` → `.claude/features/<nom>/report.html` |
 | Langage du package | `bash ~/.claude/scripts/stack.sh detect <chemin>` ; doctrine : `~/.claude/rules/stacks/<langage>*.md`, chargée au premier fichier du langage lu |
 | Gabarits du langage | `$(bash ~/.claude/scripts/stack.sh dir <package>)/templates/` : `feature_pipeline.md`, `create_feature_rules.md`, `feature_spec_template.md`… |

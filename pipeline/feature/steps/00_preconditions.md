@@ -114,10 +114,18 @@
   - « Cloner un neuf, à préparer » → il décrit l'état (compte, rapport téléchargé, écran de départ…) ;
     `pipeline.sh devices <nom> <pf> prepared --state "<sa description, telle quelle>"`. Quentin le
     prépare avant ses flows ; le gate `qa` refuse de tourner tant que ce n'est pas fait.
-  - « Réutiliser un existant » → il nomme l'appareil (nom ou UDID du simulateur, serial ou AVD) ;
-    `pipeline.sh devices <nom> <pf> reuse --device "<nom>"`. Liste-lui les candidats avant
-    (`sim.sh list`, `adb devices`).
+  - « Réutiliser un existant » → il nomme l'appareil (nom ou UDID du simulateur, serial ou nom d'AVD) ;
+    `pipeline.sh devices <nom> <pf> reuse --device "<nom>"`. Un nom d'AVD : le gate reprend son instance
+    déjà démarrée (`adb emu avd name`), et ne la démarre que s'il n'y en a aucune. Liste-lui les
+    candidats avant (`sim.sh list`, `adb devices`, `emulator -list-avds`).
   Montre l'état actuel avant la question : `pipeline.sh devices <nom>` et `sim.sh list`.
+- **App jouée par la QA** (projet à plusieurs apps : montre et téléphone, app et démo) : le package de la
+  feature n'est pas dans l'app que construit `android.build` (son `app_dir`, son module) → avant le
+  preflight, `pipeline.sh qa-app <nom> android --build "<commande>" --apk <chemin> --app-id <id>
+  [--app-dir <dossier>] [--avd <AVD de cette app>] [--flows <dossier>]` (pipeline.json → `qa_app`, lu
+  par le gate avant `android.*` et `app_dir`). Sans ça le gate construit et installe l'autre app. Build
+  et APK vont ensemble. `--flows` hors du package : ouvre-le aussi à Quentin (`pipeline.sh extra`).
+  L'AVD retenu ici est celui que `fresh` clone ; `reuse` peut nommer son instance démarrée.
   `size` (`S|M|L`, posé à la fin de 0b par `pipeline.sh size`) est lu par `pipeline.sh` et par le
   gauntlet (QA) ; absent ou `null`, c'est `M`.
 - **Ticket** (tracker du projet : `~/.claude/pipeline/tracker.md`) : `~/.claude/pipeline/issue.md`,

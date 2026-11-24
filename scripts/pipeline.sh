@@ -61,6 +61,12 @@
 #   pipeline.sh refreeze <nom> <cause> <étape>   re-gel (cause : hygiene|technique|contrat|spec|interne)
 #   pipeline.sh devices <nom> [ios|android fresh|prepared|reuse [--state "…"] [--device X] | ios|android prepared-done]
 #                                                preflight QA : appareil de Quentin (pipeline.json → qa_devices)
+#                                                reuse --device : serial en ligne, ou nom d'AVD (son instance déjà
+#                                                démarrée est reprise, sinon le gate la démarre)
+#   pipeline.sh qa-app <nom> [android [--build "…"] [--apk P] [--app-id ID] [--app-dir D] [--avd AVD] [--flows D] | clear]
+#                                                app jouée par le gate qa quand le package n'est pas dans l'app de la
+#                                                config (projet à deux apps) : pipeline.json → qa_app, lu avant
+#                                                android.* et app_dir ; --flows remplace <package>/maestro
 #   pipeline.sh watchdog <nom> [--json] [--notify|--session]  feature bloquée ? done|working|waiting_thibault|stalled|idle
 #   pipeline.sh ask <nom> "<question>"          ce qu'on attend de Thibault, posé avant la question ("" efface ; gate efface)
 #   pipeline.sh recap <nom> <fichier.json>       résumé « Reprendre le fil » du panneau (goal, decided ≤5, open ≤3,

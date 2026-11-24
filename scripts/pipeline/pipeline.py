@@ -1369,7 +1369,7 @@ SET_REPLACED = {
     "pass_base": "pipeline.sh pass-base", "recap": "pipeline.sh recap", "accepted": "pipeline.sh accept-entry",
     "waiting": "pipeline.sh ask", "human_gates": "pipeline.sh gate", "loops": "pipeline.sh loop",
     "debt": "pipeline.sh debt", "size": "pipeline.sh size", "writes_extra": "pipeline.sh extra",
-    "qa_devices": "pipeline.sh devices",
+    "qa_devices": "pipeline.sh devices", "qa_app": "pipeline.sh qa-app",
 }
 
 
@@ -1503,6 +1503,79 @@ def cmd_recap(c, args):
     print("recap écrit")
 
 
+# Surcharge par feature de l'app que joue le gate qa (projet à plusieurs apps : montre et téléphone, app et
+# module démo). Champs par plateforme, puis le dossier de flows, commun : le gate lit d'abord ici, sinon la
+# config du projet (android.build, android.apk, android.app_id, android.avd, app_dir ; <package>/maestro).
+QA_APP_FIELDS = {"android": ("build", "apk", "app_id", "app_dir", "avd")}
+QA_APP_PATHS = ("apk", "app_dir", "flows")   # chemins relatifs à la racine du repo
+
+
+def _qa_app_path(v, what):
+    v = v.strip().rstrip("/")
+    if not v or v.startswith("/") or ".." in v.split("/") or re.search(r"\s", v):
+        die(f"qa-app {what} : un chemin relatif à la racine du repo, sans espace ni « .. » ({v!r})")
+    return v
+
+
+def cmd_qa_app(c, args):
+    """Surcharge de l'app jouée par le gate qa, pour cette feature seulement (pipeline.json → qa_app).
+    qa-app <nom>                                           affiche la surcharge (et ce que le gate prendra)
+    qa-app <nom> android [--build "…"] [--apk …] [--app-id …] [--app-dir …] [--avd …] [--flows …]
+    qa-app <nom> clear                                     retire la surcharge"""
+    qa = c.p.get("qa_app") or {}
+    if not args:
+        for pf, fields in QA_APP_FIELDS.items():
+            for f in fields:
+                key = f"{pf}.{f}" if f != "app_dir" else "app_dir"
+                own = (qa.get(pf) or {}).get(f)
+                print(f"{pf}.{f} = {own}  (feature)" if own else f"{pf}.{f} = {c.cfg(key) or '—'}  (projet)")
+        print(f"flows = {qa['flows']}  (feature)" if qa.get("flows") else
+              f"flows = {c.p.get('package') or '<package>'}/maestro  (projet)")
+        return
+    if args[0] == "clear":
+        c.p.pop("qa_app", None)
+        c.save()
+        print("qa_app retirée : le gate qa reprend la config du projet")
+        return
+    pf = args[0]
+    if pf not in QA_APP_FIELDS:
+        die(f"qa-app : plateforme ∈ {' | '.join(QA_APP_FIELDS)}")
+    rest = args[1:]
+    if not rest or len(rest) % 2:
+        die("usage : qa-app <nom> android --build \"<commande>\" --apk <chemin> [--app-id …] [--app-dir …] "
+            "[--avd …] [--flows <dossier>]")
+    opts = {}
+    for k, v in zip(rest[::2], rest[1::2]):
+        f = k[2:].replace("-", "_") if k.startswith("--") else ""
+        if f not in QA_APP_FIELDS[pf] + ("flows",):
+            die(f"qa-app : option inconnue {k} (permises : "
+                f"{', '.join('--' + x.replace('_', '-') for x in QA_APP_FIELDS[pf] + ('flows',))})")
+        v = _one_line(v, f"qa-app {k}")
+        opts[f] = _qa_app_path(v, k) if f in QA_APP_PATHS else v
+    if "app_id" in opts and not re.fullmatch(r"[A-Za-z][\w]*(\.[A-Za-z][\w]*)+", opts["app_id"]):
+        die(f"qa-app --app-id : un applicationId (com.exemple.app), pas {opts['app_id']!r}")
+    new = json.loads(json.dumps(qa))
+    flows = opts.pop("flows", None)
+    if flows:
+        new["flows"] = flows
+    new.setdefault(pf, {}).update(opts)
+    # Build et APK vont ensemble : construire une app et en installer une autre ne prouve rien.
+    own = new.get(pf) or {}
+    if bool(own.get("build")) != bool(own.get("apk")):
+        die(f"qa-app {pf} : --build et --apk se surchargent ensemble (le build de l'une, l'APK de l'autre : "
+            "le gate installerait la mauvaise app)")
+    if not own:
+        new.pop(pf, None)
+    c.p["qa_app"] = new
+    c.save()
+    print(f"qa_app = {json.dumps(new, ensure_ascii=False)}")
+    pkg = c.p.get("package") or ""
+    if flows and pkg and not (flows == pkg or flows.startswith(pkg + "/")) \
+            and not any(fnmatch.fnmatch(flows + "/x.yaml", g) for g in c.writes_extra):
+        print(f"note : {flows}/ est hors du package ({pkg}) : Quentin ne peut y écrire ses flows qu'avec "
+              f"pipeline.sh extra {c.name} \"{flows}/**\"")
+
+
 QA_DEVICE_MODES = ("fresh", "prepared", "reuse")
 
 
@@ -1542,7 +1615,7 @@ def cmd_devices(c, args):
     if mode == "reuse":
         dev = opts.get("--device")
         if not dev:
-            die("reuse : --device <nom ou UDID du simulateur | serial ou AVD Android> est obligatoire")
+            die("reuse : --device <nom ou UDID du simulateur | serial ou nom d'AVD Android> est obligatoire")
         # Un simulateur par worktree, jamais celui que tout le monde partage, ni le modèle qu'on clone.
         shared = {"ios": [c.cfg("ios.simulator"), c.cfg("ios.simulator_base")],
                   "android": []}[pf]
@@ -2111,7 +2184,7 @@ COMMANDS = {
     "skip": cmd_skip, "gate": cmd_gate, "loop": cmd_loop, "debt": cmd_debt, "accept": cmd_accept, "set": cmd_set_closed, "extra": cmd_extra, "ask": cmd_ask, "recap": cmd_recap,
     "split": cmd_split, "suggestion": cmd_suggestion, "suspect": cmd_suspect, "issue": cmd_issue, "outcome": cmd_outcome,
     "accept-entry": cmd_accept_entry, "watchdog-cron": cmd_watchdog_cron, "pass-base": cmd_pass_base,
-    "devices": cmd_devices, "watchdog": cmd_watchdog,
+    "devices": cmd_devices, "qa-app": cmd_qa_app, "watchdog": cmd_watchdog,
     "after-architect": cmd_after_architect, "reached": cmd_reached, "replay": cmd_replay, "hook-verdict": cmd_hook_verdict, "contracts-files": cmd_contracts_files,
     "commit-contracts": cmd_commit_contracts, "freeze": cmd_freeze, "refreeze": cmd_refreeze,
 }

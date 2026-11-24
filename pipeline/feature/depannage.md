@@ -98,6 +98,22 @@
   gitignoré ne suit pas `git worktree add`. En place : `worktree_untracked.sh` à l'étape 0 (création et
   reprise). Si ça revient : `worktree_untracked.sh <worktree> --dry-run`, et le fichier manquant dans
   `worktree.copy_untracked`.
+- **Le gate `qa` construit et installe l'autre app** (projet montre + téléphone, feature dans le
+  téléphone). Cause : `android.build`, `android.apk`, `android.avd` et `app_dir` ne se lisaient que dans
+  la config du projet. En place : `pipeline.sh qa-app <nom> android --build … --apk … --app-id …
+  [--app-dir] [--avd] [--flows]`, lu par le gate avant la config (`qa_cfg`, `checks_qa.sh`).
+- **`reuse` d'un AVD déjà démarré en lance une deuxième instance.** Cause : `qa_devices.android.device`
+  (un nom d'AVD) était comparé à un serial. En place : le gate cherche l'émulateur en ligne qui fait
+  tourner cet AVD (`adb -s <serial> emu avd name`) avant d'en démarrer un ; un nom qui n'est ni un serial
+  en ligne ni un AVD connu est rouge.
+- **Un flow destructif casse le suivant** (suppression, base vidée). Cause : un seul `maestro test
+  <dossier>` ne remet pas les données entre deux flows. En place : un `seed.sh` dans le dossier de flows
+  → flows joués un par un, seed avant chacun (`checks_qa.sh`, `qa_run_seeded`). L'ordre et la sélection
+  restent ceux de `config.yaml` (`qa_flows.py` : `flows`, `includeTags`, `excludeTags`,
+  `executionOrder.flowsOrder`) ; une `config.yaml` que `qa_flows.py` ne sait pas lire arrête le gate.
+- **Gate `qa` rouge « N captures pour M flows » dans un dossier partagé.** Cause : chaque `.yaml` du
+  dossier était compté, y compris ceux qu'`includeTags` écarte. En place : avec un `config.yaml`, seuls
+  les flows retenus comptent.
 - **Gate `qa` rouge « état pas encore préparé »**. `qa_devices.<pf>.mode = prepared` : Quentin doit
   démarrer l'appareil (`gauntlet.sh qa_device <nom>`), le mettre dans l'état décrit, puis `pipeline.sh
   devices <nom> <pf> prepared-done`. Les flows de ce mode ne font pas `clearState` (ils effaceraient

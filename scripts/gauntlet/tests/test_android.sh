@@ -8,6 +8,8 @@
 #   - un check que seul Flutter a (build_runner) : [N/A] ;
 #   - test_plan, test_plan_match : test_plan.py lit les chemins et les noms de test Kotlin (JUnit, Cucumber) ;
 #   - qa : une feature sans @Composable dans son périmètre passe par les verdicts de qa.md, pas par Maestro ;
+#   - qa : l'app d'une autre feature (qa_app : build, APK, appId, AVD, flows), reuse par nom d'AVD ou serial,
+#     seed.sh avant chaque flow, sélection includeTags / flowsOrder de config.yaml (qa_flows.py) ;
 #   - dedup_candidates : kotlin_dedup.py rapproche les ajouts du module des déclarations du repo ;
 #   - gradle_run.sh qualifie les tâches par le module et traduit un fichier de test en --tests.
 source "$(dirname "$0")/fixture.sh"
@@ -345,6 +347,132 @@ run_x qa login; expect_rc 1 "un scénario sans verdict rougit"; expect_out "« R
 printf 'package com.x.login.ui\n\nimport androidx.compose.runtime.Composable\n\n@Composable\nfun WorkoutsScreen() = Unit\n' > "$P/$K/ui/WorkoutsScreen.kt"
 qa_md "✓" "✓" '`02_not_found.txt`'; run_x qa login; expect_rc 1 "un écran dans le périmètre : Maestro reste exigé"; expect_out "aucun flow dans feature/login/maestro/" "le flow manquant est dit"
 mv "$CFG.bak" "$CFG"; reset; rm -rf "$FD/spec.md" "$FD/qa.md" "$FD/qa"
+
+echo "qa — autre app (qa_app), reuse par nom d'AVD, seed avant chaque flow, includeTags"
+# Projet à deux apps : la config vise la montre, la feature est dans l'app téléphone (phone/). adb, emulator et
+# maestro sont simulés ; l'émulateur du téléphone (Phone_AVD) tourne déjà sur emulator-5560.
+CFG="$R/.claude/pipeline/feature_pipeline.md"; cp "$CFG" "$CFG.bak"
+sed -i '' 's/^qa.platforms =$/qa.platforms = android\
+android.app_id = com.x.watch\
+android.build = false\
+android.apk = watch.apk\
+android.avd = Watch_AVD\
+android.serial = emulator-5554/' "$CFG"
+FD="$R/.claude/features/login"; [ -f "$FD/pipeline.json" ] && cp "$FD/pipeline.json" "$TMP_ROOT/pj.bak"; QB="$TMP_ROOT/qa_bin"; mkdir -p "$QB" "$R/phone/build" "$R/phone/maestro"
+export QA_LOG="$TMP_ROOT/qa.log"
+cat > "$QB/adb" <<'EOS'
+#!/usr/bin/env bash
+echo "adb $*" >> "$QA_LOG"
+online=" emulator-5554 emulator-5560 ${FAKE_BOOTED:-} "
+[ "$1" = devices ] && { echo "List of devices attached"; for s in $online; do printf '%s\tdevice\n' "$s"; done; exit 0; }
+s="$2"; shift 2
+case "$*" in
+  get-state) [[ "$online" == *" $s "* ]] && echo device && exit 0; exit 1 ;;
+  "emu avd name") case "$s" in emulator-5554) printf 'Watch_AVD\r\nOK\r\n' ;; emulator-5560) printf 'Phone_AVD\r\nOK\r\n' ;; esac ;;
+  "shell getprop sys.boot_completed") echo 1 ;;
+esac
+exit 0
+EOS
+cat > "$QB/emulator" <<'EOS'
+#!/usr/bin/env bash
+[ "$1" = -list-avds ] && { printf 'Watch_AVD\nPhone_AVD\nSpare_AVD\n'; exit 0; }
+echo "emulator $*" >> "$QA_LOG"
+EOS
+cat > "$QB/maestro" <<'EOS'
+#!/usr/bin/env bash
+echo "maestro $*" >> "$QA_LOG"
+while [ $# -gt 1 ]; do case "$1" in --output) rep="$2"; shift ;; --test-output-dir) dir="$2"; shift ;; esac; shift; done
+mkdir -p "$dir/run"
+if [ -d "$1" ]; then for f in "$1"/*.yaml; do grep -q 'tags: \[login\]' "$f" && touch "$dir/run/$(basename "${f%.yaml}").png"; done
+else touch "$dir/run/$(basename "${1%.yaml}").png"; fi
+echo '<testsuites><testsuite failures="0" errors="0"/></testsuites>' > "$rep"
+EOS
+chmod +x "$QB"/*
+flow() { printf 'appId: ${APP_ID}\ntags: [%s]\n---\n- launchApp\n- takeScreenshot: ${SCREENSHOT_DIR}/%s\n' "$2" "$1" > "$R/phone/maestro/$1.yaml"; }
+flow 01_a login; flow 02_b login; flow 03_other other
+printf 'includeTags:\n  - login\nexecutionOrder:\n  continueOnFailure: false\n  flowsOrder:\n    - 02_b\n' > "$R/phone/maestro/config.yaml"
+printf 'package com.x.login.ui\n\nimport androidx.compose.runtime.Composable\n\n@Composable\nfun PhoneScreen() = Unit\n' > "$P/$K/ui/PhoneScreen.kt"
+pipeline "$R" login '{"mode":"create","package":"feature/login","qa_devices":{"android":{"mode":"reuse","device":"Phone_AVD"}}}'
+PIPE="$TESTS_DIR/../../pipeline.sh"
+pl() { OUT="$(cd "$R" && bash "$PIPE" "$@" 2>&1)"; RC=$?; }
+qa_run() { : > "$QA_LOG"; OUT="$(cd "$R" && PATH="$QB:$PATH" GAUNTLET_EMULATOR="$QB/emulator" GAUNTLET_MODE=create GAUNTLET_PACKAGE="$M" bash "$GAUNTLET" "$@" 2>&1)"; RC=$?; }
+
+pl qa-app login android --build "touch build/app.apk"
+expect_rc 2 "qa-app : --build sans --apk refusé"; expect_out "--build et --apk se surchargent ensemble" "dit pourquoi"
+pl qa-app login android --build "touch build/app.apk" --apk ../phone.apk
+expect_rc 2 "qa-app : chemin qui sort du repo refusé"
+pl qa-app login android --app-id "pas un id" --build x --apk a.apk
+expect_rc 2 "qa-app : applicationId invalide refusé"
+pl set login qa_app '{}'
+expect_rc 2 "set qa_app refusé"; expect_out "pipeline.sh qa-app" "set renvoie à sa commande"
+pl qa-app login android --build "touch build/app.apk" --apk phone/build/app.apk --app-id com.x.phone --app-dir phone --avd Phone_AVD --flows phone/maestro
+expect_rc 0 "qa-app : surcharge posée"; expect_out "Quentin ne peut y écrire ses flows qu'avec" "flows hors package : extra rappelé"
+OUT="$(jq -c .qa_app "$FD/pipeline.json")"
+expect_out '"flows":"phone/maestro"' "pipeline.json → qa_app.flows"; expect_out '"app_id":"com.x.phone"' "pipeline.json → qa_app.android.app_id"
+pl qa-app login; expect_out "android.build = touch build/app.apk  (feature)" "qa-app affiche la surcharge"
+
+# Sans seed.sh : un seul maestro test sur le dossier de la feature, build et APK du téléphone.
+qa_run qa login
+expect_rc 0 "qa sur l'app de qa_app"
+OUT="$(cat "$QA_LOG")"
+expect_out "adb -s emulator-5560 install -r -d $(cd "$R" && pwd -P)/phone/build/app.apk" "APK de qa_app installé sur l'émulateur de Phone_AVD"
+expect_no_out "emulator -avd" "reuse d'un AVD déjà démarré : pas de deuxième instance"
+expect_no_out "watch.apk" "l'APK de la montre n'est pas installé"
+expect_out "-e APP_ID=com.x.phone" "appId de qa_app passé aux flows"
+expect_out "/repo/phone/maestro/config.yaml" "config.yaml du dossier de qa_app"
+expect_out "/repo/phone/maestro" "dossier de flows de qa_app"
+[ -f "$R/phone/build/app.apk" ] && _pass "build lancé dans qa_app.android.app_dir" || _fail "build lancé dans qa_app.android.app_dir"
+
+# includeTags : 03_other n'est pas de la feature, il ne doit pas exiger de capture.
+qa_run qa login; expect_out "2 flow(s), échecs : 0, captures : 2" "includeTags : seuls les 2 flows retenus sont comptés"
+
+# seed.sh : un maestro par flow, seed avant chacun, ordre de flowsOrder, 03_other écarté.
+export SEED_LOG="$TMP_ROOT/seed.log"; : > "$SEED_LOG"
+printf '#!/usr/bin/env bash\necho "seed $1 $2 $3 $4 $QA_FLOW" >> "$SEED_LOG"\n[ "$1" = 02_b ] && [ -n "${SEED_FAIL:-}" ] && exit 1\nexit 0\n' > "$R/phone/maestro/seed.sh"
+qa_run qa login
+expect_rc 0 "seed : qa vert"; expect_out "seed : phone/maestro/seed.sh, avant chaque flow" "le seed est annoncé"
+OUT="$(cat "$SEED_LOG")"
+expect_out "seed 02_b android emulator-5560 com.x.phone 02_b" "seed reçoit flow, plateforme, appareil, appId"
+[ "$(cut -d' ' -f2 "$SEED_LOG" | paste -sd, -)" = "02_b,01_a" ] && _pass "seed avant chaque flow, ordre de flowsOrder" || _fail "seed avant chaque flow, ordre de flowsOrder"
+OUT="$(grep '^maestro' "$QA_LOG")"
+[ "$(grep -c . <<<"$OUT")" = 2 ] && _pass "un maestro test par flow retenu" || _fail "un maestro test par flow retenu"
+expect_no_out "03_other" "le flow d'une autre feature (tag other) n'est pas joué"
+expect_out "report_02_b.xml" "un rapport par flow"
+: > "$SEED_LOG"; SEED_FAIL=1 qa_run qa login
+expect_rc 1 "seed rouge : qa rouge"; expect_out "seed rouge avant 02_b" "le flow est nommé"
+OUT="$(grep '^maestro' "$QA_LOG")"; expect_no_out "02_b.yaml" "le flow au seed rouge n'est pas joué"; expect_out "01_a.yaml" "les autres le sont"
+rm "$R/phone/maestro/seed.sh"
+
+# reuse : un serial, un AVD arrêté (démarré une fois), un nom inconnu.
+pipeline_dev() { jq --arg d "$1" '.qa_devices.android.device = $d' "$FD/pipeline.json" > "$FD/p.json" && mv "$FD/p.json" "$FD/pipeline.json"; }
+pipeline_dev emulator-5560; qa_run qa_device login
+expect_rc 0 "reuse par serial"; expect_out "android : emulator-5560" "le serial est gardé"
+pipeline_dev Spare_AVD; qa_run qa_device login
+expect_rc 0 "reuse d'un AVD arrêté : démarré"; OUT="$(cat "$QA_LOG")"; expect_out "emulator -avd Spare_AVD -port 5562" "une instance, sur un port libre"
+pipeline_dev Inconnu; qa_run qa_device login
+expect_rc 1 "reuse d'un appareil inconnu : rouge"; expect_out "ni serial en ligne, ni AVD connu" "dit pourquoi"
+pipeline_dev emulator-5570; qa_run qa_device login
+expect_rc 1 "reuse d'un serial hors ligne : rouge, pas de démarrage"; OUT="$(cat "$QA_LOG")"; expect_no_out "emulator -avd" "aucun AVD démarré"
+
+# Sans preflight, avec qa_app.android.avd : l'émulateur du téléphone, pas android.serial (la montre).
+jq 'del(.qa_devices)' "$FD/pipeline.json" > "$FD/p.json" && mv "$FD/p.json" "$FD/pipeline.json"
+qa_run qa_device login; expect_rc 0 "sans preflight : AVD de qa_app"; expect_out "android : emulator-5560" "pas l'émulateur de la montre"
+pl qa-app login clear; expect_rc 0 "qa-app clear"; OUT="$(jq -c '.qa_app' "$FD/pipeline.json")"; expect_out "null" "qa_app retirée"
+
+mv "$CFG.bak" "$CFG"; rm -rf "$R/phone" "$FD/qa" "$FD/.gauntlet/android_serial" "$FD/.gauntlet/qa_last_run.json" "$P/$K/ui/PhoneScreen.kt"; rm -f "$FD/pipeline.json"; [ -f "$TMP_ROOT/pj.bak" ] && mv "$TMP_ROOT/pj.bak" "$FD/pipeline.json"; reset
+
+echo "qa_flows.py — sélection et ordre de config.yaml"
+QF="$TESTS_DIR/../qa_flows.py"; D="$TMP_ROOT/flows"; mkdir -p "$D"
+printf 'name: Ouverture\ntags:\n  - a\n---\n- launchApp\n' > "$D/z_open.yaml"; printf -- '- launchApp\n' > "$D/b_plain.yaml"
+printf 'tags: [a, slow]\n---\n- launchApp\n' > "$D/c_slow.yaml"
+printf '# sélection\nflows:\n  - "*.yaml"\nincludeTags: [a]\nexcludeTags:\n  - slow\nexecutionOrder:\n  flowsOrder: [Ouverture]\n' > "$D/config.yaml"
+OUT="$(python3 "$QF" "$D" | xargs -n1 basename | paste -sd, -)"
+[ "$OUT" = z_open.yaml ] && _pass "includeTags, excludeTags, flows : $OUT" || _fail "includeTags, excludeTags, flows"
+printf 'executionOrder:\n  flowsOrder:\n    - c_slow\n' > "$D/config.yaml"
+OUT="$(python3 "$QF" "$D" | xargs -n1 basename | paste -sd, -)"
+[ "$OUT" = c_slow.yaml,b_plain.yaml,z_open.yaml ] && _pass "flowsOrder d'abord, puis par nom de fichier" || _fail "flowsOrder d'abord ($OUT)"
+printf 'includeTags: [a\n' > "$D/config.yaml"; OUT="$(python3 "$QF" "$D" 2>&1)"; RC=$?
+expect_rc 2 "config.yaml illisible : exit 2, le gate ne joue pas autre chose"
 
 echo "checks que seul Flutter a, profil complet"
 run_c build_runner login; expect_rc 0 "build_runner ne bloque pas"; expect_out "[N/A]  build_runner : non applicable à android" "build_runner non applicable à android"
