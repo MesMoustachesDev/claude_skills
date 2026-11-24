@@ -43,6 +43,7 @@ font partie de la grille.
 - Recompositions/rebuilds inutiles (Compose / Flutter)
 - Permissions non justifiées dans le manifest
 - Absence de gestion offline ou d'état de chargement
+- Dialogue ou feuille ouvert ou fermé par un listener du stream du state holder (BlocListener, listen) au lieu d'un canal de réponse propre à l'action : critique, même dans du code existant que le changement touche (learn 2026-11-24, view_awaits_result_on_state_stream, 2 runs)
 
 ## Grille de maintenabilité (jugement, pas mesure)
 
