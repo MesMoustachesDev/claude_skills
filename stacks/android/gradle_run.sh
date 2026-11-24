@@ -21,6 +21,10 @@
 # Type de module : « android » si son build cite android (com.android.library, un plugin de convention
 # *.android.*, un bloc android {}), sinon « jvm » (un module domaine en kotlin("jvm")). GRADLE_MODULE_KIND force.
 # La commande Gradle : variable GRADLE, sinon la clé `gradle` (./gradlew), relative à la racine.
+# mise (mise.jdx.dev) : si la racine Gradle a un mise.toml (ou .mise.toml) et que la commande de la clé `mise`
+# (variable MISE, défaut `mise`) existe, Gradle tourne sous `mise x --` : le JDK et l'environnement que le projet
+# déclare, sans JAVA_HOME. `mise = off` dans la config du projet : jamais. mise.toml sans mise installé :
+# Gradle tourne tel quel, avec un avertissement sur stderr (le doctor le signale).
 # GRADLE_RUN_DRY=1 : affiche la commande au lieu de la lancer.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,9 +62,15 @@ fi
 if [ "${1:-}" = --where ]; then printf '%s\t%s\t%s\n' "$root" "$path" "$kind"; exit 0; fi
 
 # Valeurs du langage, d'un coup (la config du projet prime : STACK_CFG si le gauntlet la passe).
-vals="$(bash "$STACK_SH" vals "$module" gradle unit_test_task jvm_unit_test_task compile_task jvm_compile_task lint_task jvm_lint_task 2>/dev/null)"
+vals="$(bash "$STACK_SH" vals "$module" gradle unit_test_task jvm_unit_test_task compile_task jvm_compile_task lint_task jvm_lint_task mise 2>/dev/null)"
 val() { printf '%s\n' "$vals" | sed -n "${1}p"; }
 gradle="${GRADLE:-$(val 1)}"; gradle="${gradle:-./gradlew}"
+mise="${MISE:-$(val 8)}"; case "$mise" in off|none) mise="" ;; esac
+prefix=""
+if [ -n "$mise" ] && { [ -f "$root/mise.toml" ] || [ -f "$root/.mise.toml" ]; }; then
+  if command -v "${mise%% *}" >/dev/null 2>&1; then prefix="$mise x --"
+  else echo "gradle_run.sh : $root/mise.toml présent mais ${mise%% *} introuvable (brew install mise) : Gradle tourne sans mise" >&2; fi
+fi
 task_for() { # task_for <alias> → la tâche du type de module
   case "$1:$kind" in
     unitTest:android) val 2 ;; unitTest:jvm) val 3 ;;
@@ -93,7 +103,7 @@ done
 # Le message d'assertion d'un test rouge sur la console (test_logging.gradle) : le gate red le lit.
 args+=(--init-script "$here/test_logging.gradle" --no-watch-fs)
 
-if [ "${GRADLE_RUN_DRY:-0}" = 1 ]; then printf 'cd %s && %s' "$root" "$gradle"; printf ' %s' ${args[@]+"${args[@]}"}; printf '\n'; exit 0; fi
+if [ "${GRADLE_RUN_DRY:-0}" = 1 ]; then printf 'cd %s && %s' "$root" "${prefix:+$prefix }$gradle"; printf ' %s' ${args[@]+"${args[@]}"}; printf '\n'; exit 0; fi
 cd "$root" || exit 2
 # shellcheck disable=SC2086
-exec $gradle ${args[@]+"${args[@]}"}
+exec $prefix $gradle ${args[@]+"${args[@]}"}

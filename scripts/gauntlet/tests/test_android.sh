@@ -11,7 +11,8 @@
 #   - qa : l'app d'une autre feature (qa_app : build, APK, appId, AVD, flows), reuse par nom d'AVD ou serial,
 #     seed.sh avant chaque flow, sélection includeTags / flowsOrder de config.yaml (qa_flows.py) ;
 #   - dedup_candidates : kotlin_dedup.py rapproche les ajouts du module des déclarations du repo ;
-#   - gradle_run.sh qualifie les tâches par le module et traduit un fichier de test en --tests.
+#   - gradle_run.sh qualifie les tâches par le module et traduit un fichier de test en --tests ;
+#   - gradle_run.sh lance Gradle sous `mise x --` quand la racine Gradle a un mise.toml (mise = off : jamais).
 source "$(dirname "$0")/fixture.sh"
 FAKE_GRADLE="$TESTS_DIR/fake_gradle.sh"
 RUNNER="$TESTS_DIR/../../../stacks/android/gradle_run.sh"
@@ -72,6 +73,25 @@ expect_out "$FAKE_GRADLE" "la commande gradle de la config du projet"
 expect_out "test_logging.gradle" "init script : le message d'assertion d'un test rouge sur la console"
 OUT="$(cd "$P" && GRADLE_RUN_DRY=1 bash "$RUNNER" :@unitTest -x :feature:login:processDebugGoogleServices)"
 expect_out " -x :feature:login:processDebugGoogleServices" "une tâche déjà qualifiée par le module n'est pas préfixée deux fois"
+echo "gradle_run.sh — mise.toml à la racine Gradle : Gradle sous mise x"
+FAKE_MISE="$TMP_ROOT/bin/mise"; mkdir -p "$TMP_ROOT/bin"
+printf '#!/usr/bin/env bash\n[ "$1 $2 $3" = "x -- java" ] && { echo "openjdk 21"; exit 0; }\n[ "$1" = x ] && [ "$2" = -- ] && { shift 2; echo "FAKE_MISE_X"; exec "$@"; }\necho "mise 2026.11.0"\n' > "$FAKE_MISE"; chmod +x "$FAKE_MISE"
+OUT="$(cd "$P" && GRADLE_RUN_DRY=1 MISE="$FAKE_MISE" bash "$RUNNER" :@unitTest)"
+expect_no_out " x -- " "sans mise.toml : Gradle tel quel"
+printf '[tools]\njava = "temurin-21"\n' > "$R/mise.toml"
+OUT="$(cd "$P" && GRADLE_RUN_DRY=1 MISE="$FAKE_MISE" bash "$RUNNER" :@unitTest)"
+expect_out "$FAKE_MISE x -- $FAKE_GRADLE :feature:login:testDebugUnitTest" "mise.toml : Gradle sous mise x --"
+OUT="$(cd "$P" && GRADLE="echo GRADLE_RAN" MISE="$FAKE_MISE" bash "$RUNNER" :@unitTest)"
+expect_out "FAKE_MISE_X" "le vrai lancement passe par mise x"; expect_out "GRADLE_RAN :feature:login:testDebugUnitTest" "puis Gradle"
+OUT="$(cd "$P" && GRADLE_RUN_DRY=1 MISE="$TMP_ROOT/bin/absent" bash "$RUNNER" :@unitTest 2>&1)"
+expect_out "introuvable (brew install mise)" "mise.toml sans mise : avertissement"; expect_no_out " x -- " "et Gradle tel quel"
+printf '```ini\nmise = off\n```\n' > "$TMP_ROOT/cfg_off.md"
+OUT="$(cd "$P" && PATH="$TMP_ROOT/bin:$PATH" GRADLE_RUN_DRY=1 STACK_CFG="$TMP_ROOT/cfg_off.md" bash "$RUNNER" :@unitTest)"
+expect_no_out " x -- " "mise = off dans la config du projet : jamais mise"
+OUT="$(cd "$P" && PATH="$TMP_ROOT/bin:$PATH" GRADLE_RUN_DRY=1 bash "$RUNNER" :@unitTest)"
+expect_out "mise x -- $FAKE_GRADLE" "défaut du langage : mise trouvé dans le PATH"
+rm -f "$R/mise.toml"
+
 printf 'plugins { kotlin("jvm") }\n' > "$P/build.gradle.kts"
 OUT="$(cd "$P/$K" && GRADLE_RUN_DRY=1 bash "$RUNNER" :@unitTest :@compile)"
 expect_out ":feature:login:test :feature:login:compileTestKotlin" "module Kotlin/JVM : test et compileTestKotlin, depuis un sous-dossier"
@@ -510,6 +530,12 @@ expect_out "== langage : android ==" "le doctor reconnaît le projet Android"
 expect_out "racine Gradle (settings.gradle.kts)" "racine Gradle trouvée"
 expect_out "Android CLI (android)" "Android CLI vérifié (ici le faux)"
 expect_no_out "dart_code_linter" "aucun outil Flutter demandé"
+expect_out "pas de mise.toml à la racine Gradle" "sans mise.toml : avertissement, l'init le propose"
+printf '[tools]\njava = "temurin-21"\n' > "$R/mise.toml"
+OUT="$(cd "$R" && PATH="$TMP_ROOT/bin:$PATH" bash "$GAUNTLET" doctor 2>&1)"
+expect_out "[OK]   mise (mise)" "mise.toml : mise vérifié"; expect_out "[OK]   JDK du mise.toml" "le JDK vient de mise x"
+expect_no_out "java (JDK pour Gradle)" "pas de java du shell demandé"
+rm -f "$R/mise.toml"
 
 echo "rapport HTML — les checks non applicables d'un gate"
 OUT="$(python3 -c "import sys; sys.path.insert(0, '$TESTS_DIR/../../report'); sys.path.insert(0, '$TESTS_DIR/../..'); import report; print(report.gauntlet_results('$R/.claude/features/login/.gauntlet'))" 2>&1)"

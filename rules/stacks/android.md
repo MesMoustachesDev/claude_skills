@@ -178,6 +178,20 @@ une réponse propre à Android s'ajoute ici avec sa date) :
   `./gradlew --offline` hors réseau) ; `android.build`, `android.apk`, `android.app_id` pour la QA ; le
   formateur (ktlint ou Spotless), la couverture (Kover ou JaCoCo), pitest : ce que le build applique, sinon
   les gates `format`, `coverage`, `mutation` sont **non applicables** (signalés, pas bloquants, ADR 0011).
+- **mise** (mise.jdx.dev ; « si ça compile du Kotlin, c'est Gradle ; si ça orchestre, c'est mise ») :
+  - `/feature init`, racine Gradle sans `mise.toml` (ni `.mise.toml`, ni `.tool-versions`) : ajoute à la
+    question de config « Ajouter un mise.toml (JDK et tâches du projet) ? ». Oui → copie
+    `stacks/android/templates/mise.toml` à la racine Gradle, sur la branche du projet, jamais sur `base_branch`.
+    `{java}` : la version que le build exige (`jvmToolchain(N)`, `JavaLanguageVersion.of(N)`, sinon
+    `JavaVersion.VERSION_N` / `jvmTarget` le plus haut), sinon le majeur de `java -version`, sinon demande.
+    `{app_module}` : le module `com.android.application` (`:app`). Ajoute `mise.local.toml` au `.gitignore`.
+    Puis, si mise est installé : `mise trust && mise install` à la racine (le fichier vient d'être écrit, rien
+    d'autre à approuver) ; sinon donne `brew install mise` et continue.
+  - Un `mise.toml` existant ne se réécrit pas : propose seulement les tâches qui manquent (`check` surtout).
+  - Le gauntlet n'en dépend pas : `gradle_run.sh` lance Gradle sous `mise x --` dès que le fichier est là
+    (`mise = off` dans la config du projet pour l'éviter). Hors gauntlet, dans un projet sous mise : `mise run
+    <tâche>` (`mise tasks` les liste) ou `mise x -- ./gradlew …`, jamais `./gradlew` seul (le JDK du shell
+    n'est pas forcément celui du projet). Plusieurs tâches Gradle : un seul appel, pas deux démons.
 - Checks sans version Android (non applicables) : `build_runner`, `metrics` (detekt les porte s'il est
   appliqué, via `analyze`), `reinvented`, `barrel_api`, `unused_code`, `unused_files`,
   `widget_functions`, `deps_unused`, `deps_features`, `pub_health`, `generated_fresh`, `test_dups`.
@@ -188,7 +202,8 @@ une réponse propre à Android s'ajoute ici avec sa date) :
 - `dedup_candidates` (étape 1d) : `stacks/android/kotlin_dedup.py`, lexer Kotlin en Python sans dépendance.
 - Fichiers à copier dans un worktree neuf : `local.properties` (chemin du SDK), `google-services.json`, les
   `.env*` ; jamais un keystore.
-- Doctor : JDK, wrapper `./gradlew` à la racine, Android CLI (avertissement), adb.
+- Doctor : JDK (celui du `mise.toml` s'il y en a un : mise installé, fichier approuvé, outils installés ; sinon
+  avertissement « pas de mise.toml »), wrapper `./gradlew` à la racine, Android CLI (avertissement), adb.
 - `/fix` : un reproducer qui branche un runner de test peut toucher `build.gradle.kts` ou le catalogue ; un bug
   de rendu ou d'interaction se reproduit en test Compose (`onNodeWithTag`).
 - Après les correctifs d'une MR : `./gradlew :<module>:compileDebugUnitTestKotlin` pour vérifier que ça compile.

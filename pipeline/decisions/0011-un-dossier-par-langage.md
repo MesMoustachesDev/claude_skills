@@ -1,6 +1,7 @@
 # 0011 — Ce qui est propre à un langage vit dans son dossier, et ne se charge que pour ce langage
 
-Statut : acceptée (2026-11-06), amendée le 2026-11-06 (check non applicable ; outil absent du projet, rapport et evidence)
+Statut : acceptée (2026-11-06), amendée le 2026-11-06 (check non applicable ; outil absent du projet, rapport et evidence),
+amendée le 2026-11-24 (Android : mise fournit le JDK, gabarit `mise.toml` à l'init)
 Où elle vit : `scripts/stack.sh` (détection, valeurs) · `stacks/<langage>/` (`stack.ini`, `checks.sh`,
 `templates/`) · `rules/stacks/<langage>*.md` (doctrine, frontmatter `paths:`) · `stacks/README.md` ·
 `scripts/gauntlet/tests/test_stack.sh`
@@ -43,6 +44,14 @@ des projets qui ne l'utilisent pas.
   dans la section Gauntlet de `report.py` (/feature et /fix) ; section « Non vérifiés » de l'evidence
   (`pipeline/feature/steps/9_evidence.md`, `pipeline/fix/steps/5_evidence.md`), jamais omise. `fix_gauntlet.sh` écrit aussi
   `not_applicable` (conventions sans version pour le langage, ou outil absent).
+
+- **Android sous mise** (amendement du 2026-11-24, d'après « Welcome mise en place » de Renaud Mathieu) : quand
+  la racine Gradle a un `mise.toml`, `gradle_run.sh` lance Gradle sous `mise x --`. Le JDK et l'environnement
+  viennent alors du projet, pas du shell de l'agent (non interactif, sans activation de mise). Gradle reste le
+  seul à compiler et à tester, et le gauntlet garde ses tâches qualifiées : on ne passe pas par `mise run`,
+  dont les tâches appartiennent au projet. `/feature init` propose le gabarit `stacks/android/templates/mise.toml`
+  quand le projet n'en a pas (choix de Thibault : intégrer mise **et** le poser à l'init). `mise = off` dans la
+  config du projet le désactive ; `mise.toml` sans mise installé : Gradle tourne sans, le doctor échoue.
 
 ## Conséquences
 

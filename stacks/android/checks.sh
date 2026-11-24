@@ -10,7 +10,7 @@
 #                       mutation, mutation_scope (pitest s'il est appliqué)
 #   checks_maintain.sh  design_system, l10n_strings, l10n_arb (strings.xml), test_hygiene, deprecated_api,
 #                       package_readme, dedup_candidates (kotlin_dedup.py)
-#   stack_doctor        ce que le doctor vérifie pour Android (JDK, wrapper, Android CLI, adb)
+#   stack_doctor        ce que le doctor vérifie pour Android (JDK ou mise, wrapper, Android CLI, adb)
 #
 # Un check que Flutter a et pas Android (build_runner, metrics, reinvented, barrel_api, unused_code…) est non
 # applicable : `[N/A]` dans le journal (ADR 0011). Un check d'ici dont l'outil manque au projet (pas de formateur,
@@ -77,10 +77,18 @@ kotlin_diag() {
 # Doctor
 # ---------------------------------------------------------------------------------------------------------
 stack_doctor() {
-  local root gradle android_cli
-  need "java (JDK pour Gradle)" java -version
+  local root gradle android_cli mise
   root="$(cd "$APP_ROOT" && bash "$ANDROID_CHECKS_DIR/gradle_run.sh" --where 2>/dev/null | cut -f1)"
   need "racine Gradle (settings.gradle.kts) au-dessus de app_dir" test -n "$root"
+  # mise.toml à la racine Gradle : le JDK vient de mise (gradle_run.sh lance Gradle sous `mise x --`).
+  mise="$(stack_val mise)"; case "$mise" in off|none) mise="" ;; esac
+  if [ -n "$mise" ] && [ -n "$root" ] && { [ -f "$root/mise.toml" ] || [ -f "$root/.mise.toml" ]; }; then
+    need "mise (${mise%% *}) : mise.toml à la racine Gradle — brew install mise" sh -c "${mise%% *} --version"
+    need "JDK du mise.toml (cd $root && mise trust && mise install)" sh -c "cd '$root' && $mise x -- java -version"
+  else
+    need "java (JDK pour Gradle)" java -version
+    [ -n "$mise" ] && [ -n "$root" ] && printf '[WARN] %s\n' "pas de mise.toml à la racine Gradle ($root) : /feature init le propose (gabarit stacks/android/templates/mise.toml)"
+  fi
   gradle="$(stack_val gradle)"
   case "$gradle" in
     ./*) need "wrapper Gradle ${gradle%% *} à la racine ($root)" test -x "$root/${gradle%% *}" ;;

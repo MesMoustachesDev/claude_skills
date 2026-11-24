@@ -1,0 +1,31 @@
+# mise.toml — point d'entrée du projet (mise.jdx.dev) : versions des outils, environnement, tâches.
+# Gradle compile, teste et résout le Kotlin ; mise fournit le JDK et orchestre le reste.
+# Nouveau poste : `mise trust && mise install`, puis `mise tasks` pour voir les tâches.
+# Overrides personnels : mise.local.toml (ignoré par Git). Verrou des versions : `mise lock` → mise.lock.
+# Le gauntlet du pipeline lance Gradle sous `mise x --` dès que ce fichier est là (stacks/android/gradle_run.sh).
+#
+# Gabarit de /feature init : {java} et {app_module} sont remplis d'après le build du projet ; les tâches
+# reprennent les modules et variantes réels (ajuste-les, ajoute celles du projet : iOS, fastlane, scripts).
+
+[tools]
+java = "temurin-{java}"
+
+[env]
+# Décommente si le projet a un .env (jamais commité) :
+# _.file = ".env"
+
+[tasks.test]
+description = "Tests unitaires JVM de tous les modules"
+run = "./gradlew test"
+
+[tasks.lint]
+description = "Android lint"
+run = "./gradlew lint"
+
+[tasks.build]
+description = "APK de debug"
+run = "./gradlew {app_module}:assembleDebug"
+
+[tasks.check]
+description = "Compilation, lint et tests en un seul appel Gradle (à lancer avant de proposer un changement)"
+run = "./gradlew check"
