@@ -48,8 +48,10 @@ Le rapport de Sophie liste une « Dette existante (hors feature) » → ajoute c
 **Critique ciblée, plafond global.** Avant **chaque** relance de Sophie (bloquants de Camille,
 modifications demandées par le dev), copie `spec.md` en `.claude/features/<nom>/.spec_prev.md` ; à son
 retour, `diff -u .spec_prev.md spec.md > spec.diff`. Seule la première passe de Camille lit tout. Les
-suivantes sont en **mode ciblé** (prompt : « mode ciblé », `spec.diff`, le `spec_review.json`
-précédent) : elle ne relit que ce que le diff touche. `loops.spec` compte **toutes** les passes de
+suivantes sont en **mode ciblé**, chacune par une **Camille neuve** (ADR 0022), jamais un `SendMessage` :
+prompt de la première passe, plus « mode ciblé », `spec.diff` et son `spec_review.json` d'avant
+(`pipeline.sh next` les ajoute). Elle vérifie elle-même chaque bloquant d'avant sur la spec d'aujourd'hui,
+puis ne relit que ce que le diff touche ; aucun récit de ce que Sophie a corrigé. `loops.spec` compte **toutes** les passes de
 Camille après la première, quel qu'en soit le déclencheur : max 2 en M, soit 3 passes en tout.
 Avant chaque passe de Camille après la première : `pipeline.sh loop <nom> spec` ; code 3 = plus de passe : tu montres les bloquants restants au dev avec la spec, et il tranche.
 Regroupe ce qui relance Sophie : un seul envoi par arrêt, jamais une relance par réponse.

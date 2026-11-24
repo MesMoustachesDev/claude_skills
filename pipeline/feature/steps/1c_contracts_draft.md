@@ -26,7 +26,7 @@ Arthur.
 **Scénario sans contrat possible** : un scénario validé que le brouillon ne sait pas porter sans
 changer le scénario (une donnée que rien ne fournit, deux Then incompatibles) → son rapport le liste sous
 « Scénarios à revoir » ; point imprévu : montre-le à Thibault avec le scénario, il tranche (le scénario
-change : relance Sophie en mode correction, puis Camille en mode ciblé ; ou il dit comment le porter :
+change : relance Sophie en mode correction, puis une Camille neuve en mode ciblé, 1b ; ou il dit comment le porter :
 relance Arthur).
 **Ajouts proposés** : son rapport liste, sous ce titre, tout ce qu'il a posé et que le cadrage ne
 nomme pas (une classe, une interface, une data source, un découpage, une dépendance) : une ligne

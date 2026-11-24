@@ -429,6 +429,33 @@ LAUNCH = {
 }
 
 
+# Relecteurs relancés neufs à chaque passe, jamais repris (ADR 0022) : (étape, subagent_type) → la boucle qui
+# compte leurs passes après la première. Son verdict (LOOP_VERDICT) est la revue d'avant de la passe suivante.
+FRESH_REVIEWERS = {("spec", "feature-spec-critic"): "spec", ("test_plan_review", "feature-test-reviewer"): "test_plan",
+                   ("hg.tests", "feature-test-reviewer"): "tests", ("review", "feature-reviewer"): "review"}
+
+
+def previous_review(c, key, slug):
+    """Lignes du prompt d'un relecteur neuf après sa première passe : sa revue d'avant (le verdict tel qu'il est,
+    avec les outcome et acceptations notés depuis), et pour Camille le mode ciblé et spec.diff. [] à la première."""
+    loop = FRESH_REVIEWERS.get((key, slug))
+    if not loop or not (c.p.get("loops") or {}).get(loop):
+        return []
+    f = os.path.join(c.dir, c.loop_verdict(loop))
+    if not os.path.isfile(f):
+        return []
+    lines = []
+    if slug == "feature-spec-critic":
+        lines.append("mode ciblé")
+        diff = os.path.join(c.dir, "spec.diff")
+        if os.path.isfile(diff):
+            lines.append(f"spec.diff : {_rel(c, diff)}")
+    rest = "relis ce que spec.diff touche" if slug == "feature-spec-critic" else "relis le reste"
+    lines.append(f"revue d'avant : {_rel(c, f)} — tu es un agent neuf : vérifie toi-même chaque critique sur "
+                 f"l'état d'aujourd'hui, puis {rest} ; lis-la avant d'écrire la tienne, qui la remplace")
+    return lines
+
+
 def launches(c, key):
     """Prompts de lancement remplis de l'étape : [{agent, subagent_type, prompt}]. Chacun commence par la racine
     du worktree (les hooks la lisent)."""
@@ -438,7 +465,8 @@ def launches(c, key):
                 f"mode : {c.p.get('mode') or 'create'} · gabarit : {c.size}"]
         if slug == "feature-architect" and key == "contracts_draft" and c.p.get("mode") == "extend":
             names = names + ["extend : pas de scaffold ; ajoute dans l'existant ; ne renomme rien"]
-        out.append({"agent": who, "subagent_type": slug, "prompt": "\n".join(head + prompt_items(c, names))})
+        lines = head + prompt_items(c, names) + previous_review(c, key, slug)
+        out.append({"agent": who, "subagent_type": slug, "prompt": "\n".join(lines)})
     return out
 
 

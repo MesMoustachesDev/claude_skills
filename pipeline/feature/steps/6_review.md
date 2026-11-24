@@ -24,7 +24,9 @@ format — un reviewer qui trouve des critiques doit pouvoir rendre la main) :
   « Suggestions non appliquées » dans l'evidence. Une suggestion déjà tranchée (même fichier, même
   problème) qui revient dans une revue suivante ne se repose pas.
 - rouge (exit 1, rien d'écrit) → **boucle** : `pipeline.sh loop <nom> review`. Code 0 : relance **Ivan** (prompt : la liste
-  `critical` avec `fix`, plus le contexte habituel), puis le **cleaner**, puis le **reviewer**.
+  `critical` avec `fix`, plus le contexte habituel), puis le **cleaner**, puis un **Romain neuf** (ADR 0022),
+  jamais un `SendMessage` : même prompt, plus sa revue d'avant `review.json`, `outcome` compris (`pipeline.sh next`
+  l'ajoute) ; aucun récit de ce qu'Ivan ou Nina ont corrigé.
   Code 3 (plafond dépassé) : point imprévu avec la liste des critiques persistantes.
 - `review.json → debt` (problèmes du code préexistant, hors des lignes de la feature) : ajoute
   chaque entrée par `pipeline.sh debt <nom> review <fichier> "<problème>" [--line <n>]`, **sans la montrer
@@ -38,8 +40,8 @@ format — un reviewer qui trouve des critiques doit pouvoir rendre la main) :
   une critique et part à **Ivan** dans la même relance (`claim`, `how`) ; il la prouve par un probe
   `zz_probe_*` ou l'écarte, et la corrige si elle est prouvée. `owner: "hardener"` : ne bloque pas, part à
   **Hugo** (7) avec `missing_tests`. Au rapport de l'agent, note l'entrée : `pipeline.sh outcome <nom> review <id>
-  proved|dismissed "<sa preuve en une ligne>"`, et garde la liste pour le prompt de la
-  passe suivante de Romain : une entrée écartée ne revient pas sans fait nouveau. Tout écarté et aucune
+  proved|dismissed "<sa preuve en une ligne>"` : le Romain neuf de la passe suivante la lit dans sa revue
+  d'avant, et une entrée écartée ne revient pas sans fait nouveau. Tout écarté et aucune
   critique → `pipeline.sh advance <nom> review` (rejoue `review_verdict`), vert, sans relancer Nina ni Romain. Les
   `outcome` sortent dans l'evidence avec les critiques résolues.
 

@@ -13,6 +13,11 @@ chemin de `impact.json` va dans le prompt de Victor ; `échec` → note la ligne
 
 Le prompt de Victor commence par `Racine : <worktree>` (voir l'étape 1).
 
+**Revue à nouveau = un Victor neuf** (ADR 0022), jamais un `SendMessage` à celui d'avant. Même prompt que la
+première passe, plus `revue d'avant : .claude/fixes/<nom>/review.json` (tel qu'il est à la relance, `outcome`
+compris ; `fix.py loop` en a gardé la copie dans `history/`) : il vérifie lui-même chaque critique sur le code
+d'aujourd'hui, puis relit le reste. Aucun récit de ce que Fanny a corrigé.
+
 Prompt de `fix-reviewer` : nom, `diagnosis.md`, `repro.json` (dont `fix_plan`), `fix.json →
 plan_deviations`, `freeze_sha`, `base_sha`, règles projet, et le chemin de `impact.json` s'il a été calculé.
 
@@ -32,12 +37,12 @@ vert : boucle comme ci-dessous.
   '{"decision":"applied|skipped","note":"…"}'`. Des retenues →
   `python3 ~/.claude/scripts/fix/fix.py deviation <nom> "suggestion <id> retenue par le dev" <fichiers…>` (le plan
   validé ne les couvrait pas), `python3 ~/.claude/scripts/fix/fix.py loop <nom> review`, `SendMessage` à Fanny
-  avec leur bloc complet et la nuance du dev, puis `fix.py after <nom> green`, puis revue à nouveau. Une
+  avec leur bloc complet et la nuance du dev, puis `fix.py after <nom> green`, puis revue à nouveau (Victor neuf). Une
   suggestion déjà tranchée ne se repose pas.
 - `review-pass` rouge (critiques) → `python3 ~/.claude/scripts/fix/fix.py loop <nom> review` : il archive
   `review.json` dans `history/review_<n>.json` (la passe suivante l'écrase, et learn en a besoin) et compte la
   boucle. Exit 0 : `SendMessage` à Fanny (ou un neuf si injoignable) avec la liste `critical` et leurs `fix`,
-  puis `fix.py after <nom> green`, puis revue à nouveau. Exit 3 (plafond de 2 dépassé) : point d'étape hors
+  puis `fix.py after <nom> green`, puis revue à nouveau (Victor neuf). Exit 3 (plafond de 2 dépassé) : point d'étape hors
   plan avec les critiques persistantes.
 - `plan_respected` ≠ `yes` sans critique `fix: plan` (Victor l'a jugé acceptable) : tu le
   signales au dev dans l'evidence, avec les fichiers hors plan du rapport.
@@ -50,6 +55,6 @@ vert : boucle comme ci-dessous.
   il écrit le vrai test, tu re-gèles (`cause` selon la liste de `fix.md`, « Re-gel ») et Fanny reprend ; écartée, rien ne
   bouge. Au rapport, note sur l'entrée de `review.json` `outcome: "proved"|"dismissed"` et `note` (la preuve
   en une ligne), puis rejoue `python3 ~/.claude/scripts/fix/fix.py review-pass <nom>`. Tout écarté et aucune
-  critique → vert sans relancer Victor ; sinon `fix.py loop <nom> review`, gate green puis revue à nouveau,
+  critique → vert sans relancer Victor ; sinon `fix.py loop <nom> review`, gate green puis revue à nouveau (Victor neuf),
   comme pour une critique. Les `outcome` vont
   dans l'evidence (« Revue »).

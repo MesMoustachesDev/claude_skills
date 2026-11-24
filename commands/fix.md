@@ -95,6 +95,8 @@ d'abord). Ici, celles propres à `/fix`.
   **Dans la boucle de revue** (`to_verify` `owner: "reproducer"`, second passage pour `missing_tests`,
   renvoi après la correction), c'est un **Bastien neuf** (ADR 0021) : `Racine : <worktree>`, nom,
   dossier du fix, `repro.json`, `diagnosis.md`, les tests gelés concernés et la seule demande.
+  **Victor n'est jamais repris** : chaque revue à nouveau est un Victor neuf, avec sa revue d'avant
+  (`conduite.md`, « Chaque nouvelle passe d'un relecteur est un agent neuf » ; ADR 0022).
 - **Tu ne lis pas de code.** Une question sur le code part à Bastien, Fanny ou Victor, avec le chemin et
   ce que tu cherches ; il te rend un fait. Le hook `orchestrator-reads.sh` (ADR 0020) refuse pendant un
   /fix `Read`, `Grep`, `Glob`, `cat`, `sed`, `grep`, `ls`… sur `lib/`, `test/` et les sources du langage.

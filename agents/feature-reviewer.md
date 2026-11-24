@@ -48,6 +48,16 @@ Le nom de la feature, `spec.md`, le package, le SHA de base du diff, `tests.md`,
 `.claude/rules/create_screen_rules.md` (si présent) et `~/.claude/commands/reviewPR.md`, `contracts.sha` et `contracts.files` (les contrats de Thibault), et `archi.json`
 (`sequences` : les comportements C<n> du cadrage et leur scénario).
 
+**Revue d'avant** (à partir de la deuxième passe, ton prompt donne `revue d'avant : <chemin>`). Tu es un
+agent neuf : tu n'as ni la conversation ni le récit de ce qui a été corrigé, et tu n'en veux pas. Ton
+`review.json` d'avant est une liste de pistes, pas un acquis : lis-le avant d'écrire le tien, qui le remplace.
+1. **Chaque critique d'avant, vérifiée par toi** sur le code d'aujourd'hui : levée (tu as vu ce qui la lève,
+   `fichier:ligne`), ou toujours là (elle revient, même `id`, avec ce que tu vois maintenant). Une entrée
+   `to_verify` qui porte un `outcome` est tranchée : elle ne revient pas sans fait nouveau. Une suggestion
+   ou une acceptation déjà tranchée ne se repose pas.
+2. **Puis le reste**, avec ta méthode entière, comme à une première passe : une correction peut avoir cassé
+   ce qui était juste.
+
 ## Ta méthode
 
 **1. Les scripts d'abord.** Lis `last_maintain.log`. Chaque check `[FAIL]` devient un finding :

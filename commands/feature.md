@@ -215,6 +215,8 @@ d'abord). Ici, celles propres à `/feature`.
   question**, mêmes options. Une réponse « Other » qui mélange une décision et une question : traite
   d'abord la question, puis fais confirmer la décision.
 - **Un agent par étape, contexte vierge.** Tu passes des chemins et des faits, jamais ton historique.
+  Romain, Gaëlle et Camille ne sont jamais repris : chaque nouvelle passe est un agent neuf, avec sa revue
+  d'avant (`conduite.md`, « Chaque nouvelle passe d'un relecteur est un agent neuf » ; ADR 0022).
   Le prompt de lancement tient en 15 lignes. Celui de Sophie, Camille, Arthur et Romain inclut le
   chemin des règles du projet tirées des réponses du dev (`.claude/rules/pipeline_answers.md` s'il
   existe ; celles de tous les projets sont leur skill `doctrine-answers`, déjà chargé) : un choix

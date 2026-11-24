@@ -16,7 +16,7 @@ tient en une page : un test qui manque, une raison d'écart faible, un doublon (
 étages, variante qui passe par la même branche). Puis `pipeline.sh advance <nom> test_plan_review` (il joue
 `tests_review_verdict`) : rouge (exit 1, rien d'écrit) →
 `pipeline.sh loop <nom> test_plan`, Théo-liste reprend avec `tests_review.md` (il corrige la liste, il ne
-la refait pas), puis Gaëlle ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants. Vert : il
+la refait pas), puis une Gaëlle neuve (« mode liste », sa revue d'avant `tests_review.json` ; ADR 0022) ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants. Vert : il
 a fait `pass` et imprime l'étape suivante.
 
 **Gabarit S :** identique. **En L :** n'a pas lieu.
@@ -79,7 +79,8 @@ Gaëlle relit **les deux moitiés ensemble** (sa matrice de jonction §7 croise 
 passe-lui la ligne « Jonction §7 » de chacun).
 Puis `gauntlet.sh tests_review_verdict <nom>` : rouge → relance **Théo complet** (`feature-test-writer`) avec
 `tests_review.md` (il complète et corrige les tests cités, il ne réécrit pas les autres), puis
-`gauntlet.sh red`, puis 3b ; `pipeline.sh loop <nom> tests` avant chaque relance ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants.
+`gauntlet.sh red`, puis 3b avec une **Gaëlle neuve** (ADR 0022), jamais un `SendMessage` : même prompt, plus sa
+revue d'avant `tests_review.json`, `outcome` compris (`pipeline.sh next` l'ajoute) ; aucun récit de ce que Théo a corrigé ; `pipeline.sh loop <nom> tests` avant chaque relance ; code 3 (au-delà de 2) : point d'étape avec les bloquants restants.
 Un bloquant qui est un contrat manquant suit « Contrat manquant » (3) avant la relance de Théo.
 `tests_review.json → to_verify` (ce que Gaëlle soupçonne sans pouvoir le prouver à la lecture, ADR 0002) part
 à Théo dans la même relance : pour chacun, il rejoue ce que dit `how` (un probe `zz_probe_*` s'il faut écrire,

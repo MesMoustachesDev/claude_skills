@@ -31,3 +31,4 @@ se supprime pas.
 | [0019](0019-journal-des-hooks.md) | Chaque décision des hooks s'écrit dans le journal du run, que lit learn | acceptée |
 | [0020](0020-orchestrateur-sans-code.md) | L'orchestrateur d'un /feature ou d'un /fix ne lit pas de code : la question part à l'agent de l'étape | acceptée |
 | [0021](0021-bastien-neuf-en-boucle-de-revue.md) | Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris | acceptée |
+| [0022](0022-relecteur-neuf-a-chaque-passe.md) | Chaque nouvelle passe d'un relecteur (Victor, Romain, Gaëlle, Camille) est un agent neuf, qui reçoit sa revue d'avant | acceptée |

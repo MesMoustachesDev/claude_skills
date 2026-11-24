@@ -33,6 +33,8 @@ fx agent crash reproducer a1b2c3
 check .agents.reproducer a1b2c3 "agents.reproducer"
 fx agent crash boss a1
 expect_rc 2 "rôle inconnu : refusé"
+fx agent crash reviewer a1
+expect_rc 2 "reviewer refusé : Victor n'est jamais repris (ADR 0022)"
 
 echo "pass / skip : les verdicts de gate ne s'écrivent pas à la main"
 for st in red green review; do

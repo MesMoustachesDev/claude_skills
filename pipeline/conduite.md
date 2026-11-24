@@ -48,6 +48,16 @@ la ligne le dit : **/feature :** … **/fix :** ….
   La notification de fin (`<task-notification>`), si elle arrive après, ne déclenche rien de plus que le
   rapport : ignore-la. Cas réels : `import_cancel_sync` (quatre relances à la main), et un `/fix` dont le
   gate green était passé sans que Victor soit lancé.
+- **Chaque nouvelle passe d'un relecteur est un agent neuf** (ADR 0022). Victor (`fix-reviewer`), Romain
+  (`feature-reviewer`), Gaëlle (`feature-test-reviewer`) et Camille (`feature-spec-critic`) ne se reprennent
+  jamais par `SendMessage` : toute passe après la première (boucle, « revue à nouveau », mode ciblé) lance un
+  agent neuf du même `subagent_type`. Son prompt est celui de la première passe, plus le chemin de sa revue
+  d'avant : le verdict tel qu'il est au moment de la relance, avec les `outcome` et acceptations notés depuis
+  (**/feature :** `review.json`, `tests_review.json` ou `spec_review.json`, que `pipeline.sh next` met dans le
+  prompt ; pour Camille, aussi « mode ciblé » et `spec.diff` ; **/fix :** `.claude/fixes/<nom>/review.json`).
+  Jamais un récit de ce qui a été corrigé ni de ce que l'implémenteur dit avoir fait : le relecteur vérifie
+  lui-même chaque critique sur les fichiers d'aujourd'hui, puis relit le reste. **/fix :** Fanny et Bastien
+  gardent leurs règles (`commands/fix.md`, ADR 0021).
 - **Messages au dev : ce qu'on attend de lui d'abord, le contexte ensuite.** Il suit le pipeline par
   intermittence, sans ton historique : une ligne nue ne lui suffit pas.
   - **Première ligne d'un point d'étape, prévu ou hors plan : ce qu'on attend de lui** (la décision à

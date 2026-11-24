@@ -24,8 +24,8 @@ complète** (clés, symboles, `Classe.membre` : `human_gates.contracts` est pos�
 - **Contrats à revoir** → un `AskUserQuestion`, une question par contrat, précédée dans ton message de
   l'extrait (`fichier:ligne`) et du scénario qu'il empêche : « Je modifie mon contrat » (tu réouvres le
   fichier, il édite, puis « Réédition plus tard » de 1e ; Sophie remet §5 à jour) / « Le scénario
-  s'adapte » (relance Sophie en « mode correction » sur §4 avec la consigne, puis Camille en **mode
-  ciblé** sur `spec.diff`, `pipeline.sh loop <nom> spec` avant ; le scénario modifié se montre à Thibault
+  s'adapte » (relance Sophie en « mode correction » sur §4 avec la consigne, puis une Camille neuve en **mode
+  ciblé** sur `spec.diff` et son `spec_review.json` d'avant (1b), `pipeline.sh loop <nom> spec` avant ; le scénario modifié se montre à Thibault
   avant `pass`) / « Accepter : <raison> » (`pipeline.sh accept <nom> spec_contracts "<raison>"`). Une
   fois chacun tranché : `pipeline.sh advance <nom> spec_contracts` (rejoue `spec_lint`, pass si vert).
 

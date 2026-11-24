@@ -8,7 +8,7 @@ d'agent (fix-gate.sh) ou `review-pass`, qui joue le gauntlet. `pass` et `skip` l
 
   init <nom> "<description>" --base-branch <b> [--graphify ok|stale|absent|failed|échec] [--graph <chemin>]
                                      crée fix.json (base_sha = HEAD, phase repro) et .claude/fixes/.current
-  agent <nom> reproducer|implementer|reviewer <agentId>    agents.<rôle>, pour reprendre l'agent par SendMessage
+  agent <nom> reproducer|implementer <agentId>    agents.<rôle>, pour reprendre l'agent par SendMessage (Victor jamais : ADR 0022)
   after <nom> <profil>               au rapport d'un agent : attend son hook de fin, et l'agent renvoyé au travail
                                      si le gate est rouge ; dit quoi faire. Exit 4 : relance la même commande
   gate <nom> plan proposed|alternative|other     human_gates.plan (choix de Thibault sur le plan)
@@ -61,7 +61,7 @@ GATE_STAGES = {"red", "green", "review", "repro_report", "review_report", "revie
 HAND_STAGES = {"evidence"}
 PLAN_CHOICES = {"proposed", "alternative", "other"}
 PHASES = {"repro", "impl", "arbitrate"}
-ROLES = {"reproducer", "implementer", "reviewer"}
+ROLES = {"reproducer", "implementer"}   # pas reviewer : Victor n'est jamais repris (ADR 0022)
 REFREEZE_CAUSES = {"hygiene", "technique", "diagnostic", "couverture"}
 GRAPHIFY = {"ok": "ok", "stale": "stale", "absent": "absent", "failed": "failed", "échec": "failed"}
 SUGGESTION_DECISIONS = {"applied", "skipped", "debt"}
@@ -107,7 +107,7 @@ def cmd_init(fx, args):
 
 
 def cmd_agent(fx, args):
-    need(args, 2, "agent <nom> reproducer|implementer|reviewer <agentId>")
+    need(args, 2, "agent <nom> reproducer|implementer <agentId>")
     role, agent_id = args[0], args[1].strip()
     if role not in ROLES:
         die(f"rôle : {' | '.join(sorted(ROLES))}")

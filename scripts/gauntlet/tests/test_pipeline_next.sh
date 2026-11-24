@@ -96,6 +96,39 @@ expect_rc 0 "advance spec après le gate"
 OUT="$(jq -r .stages.spec.status "$PIPE")"; expect_out PASSED "stages.spec = PASSED"
 p next x --json; OUT="$(jq -r .key <<<"$OUT")"; expect_out contracts_draft "la suite : le brouillon de contrats"
 
+echo "relecteur neuf à chaque passe (ADR 0022) : la revue d'avant dans le prompt, dès la deuxième passe"
+UPTO_CLEAN="$UPTO_GREEN,$(ok clean),$(ok dedup_clean)"
+echo '{"critical":[],"suggestions":[],"missing_tests":[]}' > "$D/review.json"
+pipeline "$R" x "{$P,\"stages\":{$UPTO_CLEAN},$HG}"
+p next x
+expect_out "Tu es Romain" "étape 6 : le prompt de Romain"
+expect_no_out "revue d'avant : " "première passe : pas de revue d'avant"
+pipeline "$R" x "{$P,\"stages\":{$UPTO_CLEAN},$HG,\"loops\":{\"review\":1}}"
+p next x
+expect_out "revue d'avant : .claude/features/x/review.json — tu es un agent neuf : vérifie toi-même chaque critique" "passe 2 de Romain : sa revue d'avant, à vérifier lui-même"
+expect_out "puis relis le reste" "puis il relit le reste"
+expect_no_out "mode ciblé" "le mode ciblé n'est que pour Camille"
+echo '{"blocking":[]}' > "$D/tests_review.json"
+pipeline "$R" x "{$P,\"stages\":{$(ok cadrage),$(ok spec),$(ok contracts_draft),$(ok dedup),$(ok spec_contracts),\"contracts\":{\"status\":\"PASSED\",\"at\":\"2026-11-12T12:00:00Z\"},$(ok test_plan),$(ok test_plan_review),$(ok red)},\"human_gates\":{\"cadrage\":{\"at\":\"2026-11-12T07:00:00Z\"},\"spec\":{\"at\":\"2026-11-12T09:00:00Z\"},\"contracts\":{\"at\":\"2026-11-12T11:00:00Z\"}},\"loops\":{\"test_plan\":1}}"
+p next x
+expect_out "Tu es Gaëlle" "étape 3b : le prompt de Gaëlle"
+expect_no_out "revue d'avant : " "3b, première passe : la boucle de la liste (3a) ne compte pas"
+pipeline "$R" x "{$P,\"stages\":{$(ok cadrage),$(ok spec),$(ok contracts_draft),$(ok dedup),$(ok spec_contracts),\"contracts\":{\"status\":\"PASSED\",\"at\":\"2026-11-12T12:00:00Z\"},$(ok test_plan),$(ok test_plan_review),$(ok red)},\"human_gates\":{\"cadrage\":{\"at\":\"2026-11-12T07:00:00Z\"},\"spec\":{\"at\":\"2026-11-12T09:00:00Z\"},\"contracts\":{\"at\":\"2026-11-12T11:00:00Z\"}},\"loops\":{\"tests\":1}}"
+p next x
+expect_out "revue d'avant : .claude/features/x/tests_review.json" "3b, passe 2 : la revue d'avant de Gaëlle"
+echo '{"blocking":[]}' > "$D/spec_review.json"; echo "--- a" > "$D/spec.diff"
+pipeline "$R" x "{$P,\"stages\":{$(ok cadrage)},\"human_gates\":{\"cadrage\":{\"at\":\"2026-11-12T07:00:00Z\"}},\"loops\":{\"spec\":1}}"
+p next x
+CAM="$(sed -n '/prompt de Camille/,$p' <<<"$OUT")"; SOPH="$(sed -n '/prompt de Sophie/,/prompt de Camille/p' <<<"$OUT")"
+OUT="$CAM"
+expect_out "mode ciblé" "passe 2 de Camille : mode ciblé"
+expect_out "spec.diff : .claude/features/x/spec.diff" "avec spec.diff"
+expect_out "revue d'avant : .claude/features/x/spec_review.json" "et son spec_review.json d'avant"
+expect_out "puis relis ce que spec.diff touche" "elle relit ce que le diff touche"
+OUT="$SOPH"
+expect_no_out "revue d'avant : " "Sophie n'est pas une relectrice"
+rm -f "$D/spec_review.json" "$D/spec.diff" "$D/tests_review.json"
+
 need_fvm
 echo "advance d'une étape jugée par un verdict : review"
 TOUR='"tour":[{"layer":"vue","file":"lib/a","what":"a"},{"layer":"state","file":"lib/b","what":"b"}]'
