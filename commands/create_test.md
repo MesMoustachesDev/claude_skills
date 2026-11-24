@@ -42,6 +42,7 @@ Tu es un expert en tests. Tu écris des tests qui valident le **comportement att
 25. **Un faux ne prouve pas un coût** — Quand un faux remplace une opération lente ou coûteuse (I/O, requête sur une base à l'échelle de la prod), ce coût est couvert par un test ou une vérification réelle (requête rejouée en lecture, mesure) : le faux qui répond tout de suite ne le prouve pas. (learn 2026-11-17, fake_responds_instantly_hides_latency, 2 runs)
 26. **Un filtre de contenu se teste sur du contenu** — Un filtre qui juge un contenu (image vide, fichier invalide) se teste avec des contenus réels sous un nom neutre, pas seulement avec des noms ou en-têtes reconnaissables. (learn 2026-11-17, content_check_done_by_name_only, 2 runs)
 27. **L'auth change pendant que l'écran est monté** — Un écran qui réagit à la connexion se teste avec l'état d'authentification qui change pendant qu'il est monté, dans les deux ordres : réponse de l'action avant puis après la publication du compte. (learn 2026-11-24, auth_state_change_at_runtime_untested, 2 runs)
+28. **Chaque chemin du diagnostic, un test** — Le test de reproduction d'un fix joue chaque chemin d'entrée que le diagnostic ou le plan désigne (création et mise à jour, replis compris), pas seulement celui du signalement. (learn 2026-11-24, repro_skips_paths_listed_in_diagnosis, 2 runs)
 
 ---
 
