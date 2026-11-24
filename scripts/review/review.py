@@ -107,8 +107,12 @@ class Review:
         self._base = json.loads(json.dumps(self.s))
 
     def save(self):
-        """Sous verrou (statefile) : seul ce que cette commande a changé est réécrit sur l'état relu."""
-        self.s = statefile.save_changes(self.path, self._base, self.s)
+        """Sous verrou (statefile) : seul ce que cette commande a changé est réécrit sur l'état relu.
+        self.s est mis à jour sur place : une commande qui a pris `s = r.s` avant un save() intermédiaire
+        (refresh_refs) continue d'écrire dans l'état qui sera sauvegardé, pas dans une copie orpheline."""
+        written = statefile.save_changes(self.path, self._base, self.s)
+        self.s.clear()
+        self.s.update(written)
         self._base = json.loads(json.dumps(self.s))
 
     def file(self, name):

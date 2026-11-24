@@ -217,5 +217,29 @@ class MapLine(unittest.TestCase):
             self.assertIsNone(review.map_line(t, old, "0" * 40, "f", 3))
 
 
+class SaveKeepsAlias(unittest.TestCase):
+    """Un `s = r.s` pris avant un save() intermédiaire (refresh_refs) doit rester l'état sauvegardé."""
+
+    def test_alias_survives_save(self):
+        sys.path.insert(0, HERE)
+        import review  # noqa: E402
+        with tempfile.TemporaryDirectory() as t:
+            old_root, review.STATE_ROOT = review.STATE_ROOT, t
+            self.addCleanup(setattr, review, "STATE_ROOT", old_root)
+            os.makedirs(os.path.join(t, "x"))
+            with open(os.path.join(t, "x", "review.json"), "w") as f:
+                json.dump({"key": "x"}, f)
+            r = review.Review("x")
+            s = r.s
+            s["head_sha"] = "h1"
+            r.save()                       # comme refresh_refs
+            s["worktree"] = "/wt"          # comme cmd_gauntlet ensuite
+            r.save()
+            with open(os.path.join(t, "x", "review.json")) as f:
+                on_disk = json.load(f)
+            self.assertEqual(on_disk.get("worktree"), "/wt")
+            self.assertEqual(on_disk.get("head_sha"), "h1")
+
+
 if __name__ == "__main__":
     unittest.main()
