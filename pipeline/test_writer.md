@@ -78,6 +78,7 @@ lui, piloter un state holder mocké). Tu ne lances pas l'app.
   assertion, jamais sur son propre montage (mock sans réponse, fixture qui jette, `first` sur une liste
   vide) : celui-là resterait rouge une fois le code écrit. `red_check` le refuse en nommant le test et son
   message ; corrige le montage, pas l'assertion.
+- **Un faux doit tenir face au vrai code.** Un `Fake` ou un double écrit à la main implémente ce que l'implémentation peut appeler sur l'objet, cycle de vie compris (`dispose`, `close`, `cancel`), sinon le test prend un mock : le stub ne les appelle pas, le vrai code si, et le test casserait alors sur son montage.
 - Edge cases > happy path. Les bugs vivent dans null, vide, erreur réseau, données invalides.
 - **La liste fixe le nombre de tests.** Elle a déjà tranché « un comportement, un étage » (`create_test.md`,
   principes 18 et 19) : à toi de bien écrire chaque test, pas d'en ajouter.
