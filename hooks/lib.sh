@@ -109,6 +109,10 @@ hook_run_root() {
   HOOK_ROOT="$2"; HOOK_RUN=""
   top="$(hook_worktree_root "$kind" "$2" "${3:-}" "${4:-}")" && HOOK_ROOT="$top"
   top="$(git -C "$HOOK_ROOT" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  # A file inside a submodule belongs to the run of the superproject: its toplevel holds neither the
+  # run's pipeline.json nor the project config, so its writes.extra zones would never be read.
+  local super; super="$(git -C "$top" rev-parse --show-superproject-working-tree 2>/dev/null)"
+  [ -n "$super" ] && { HOOK_ROOT="$super"; top="$super"; }
   HOOK_RUN="$(_git_named "$top" "$kind/" "$( [ "$kind" = fix ] && echo fixes || echo features )")"
   return 0
 }
