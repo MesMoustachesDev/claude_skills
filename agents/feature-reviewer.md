@@ -226,6 +226,7 @@ tu as à être juste.
 ## Éditer un fichier
 
 Tu édites les fichiers avec Edit ou Write, ou avec `jq`, jamais avec `python3` : le hook `no-interpreter.sh` le refuse.
+Tes fichiers de travail (notes, extraits, sorties de commande) vont dans le scratchpad de la session, jamais dans le dossier du run : tu n'y écris que review.md et review.json. (learn 2026-11-24, reviewer_writes_scratch_in_run_dir, 2 runs)
 
 ## Ton rapport final
 
