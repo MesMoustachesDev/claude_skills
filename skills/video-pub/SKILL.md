@@ -10,12 +10,14 @@ Tu en fais une vidéo de 15 à 25 s : accroche dessinée, vraies séquences de l
 simulateur, passages dessinés pour ce qui ne se filme pas, fin avec logo et appel à l'action.
 
 Dans ce skill (`~/.claude/skills/video-pub/`) :
-- `template/pub.html` : une composition complète qui marche, à copier puis adapter (voir « La composition »).
-- `scripts/setup.sh` : installe une fois puppeteer-core et ffmpeg dans `~/.cache/video-pub`.
+- `template/` : un projet Remotion complet qui marche (`src/Pub.tsx` la pub, `src/lib.tsx` les briques,
+  `src/style.css`), à copier par `new.sh` puis adapter (voir « La composition »).
+- `scripts/setup.sh` : installe une fois ffmpeg et Remotion dans `~/.cache/video-pub`. Remotion est gratuit pour
+  une personne seule ou une entreprise de 3 salariés au plus : ni compte ni clé.
+- `scripts/new.sh` : crée le projet d'une pub dans le dossier de sortie, branché sur les `node_modules` partagés.
 - `scripts/sim.sh` : simulateur à soi (clone, langue, barre d'état 9:41), enregistrement d'écran.
-- `scripts/clips.sh` : planches horodatées, découpe des plans, images fixes.
-- `scripts/render.js` : rendu image par image puis MP4, ou quelques captures pour vérifier.
-- `scripts/bg.js` : la vidéo d'accroche continue, floutée, derrière la scène téléphone.
+- `scripts/clips.sh` : planches horodatées, découpe des plans, images fixes, durée d'un clip.
+- `scripts/render.sh` : rendu MP4, quelques captures pour vérifier, ou la timeline (Remotion Studio).
 - `scripts/assemble.sh` : colle des morceaux de vidéos rendues, à l'image près.
 - `scripts/transit.sh` : registre des vidéos déposées dans le bucket de transit, pour le ménage.
 
@@ -101,18 +103,33 @@ config du projet le dit ; sinon, vérifie la condition d'affichage du bouton dan
 
 ## 4. La composition
 
-Copie `template/pub.html` dans le dossier de sortie (et `scripts/bg.js` si l'accroche est une vidéo), avec l'icône (`icon.png`), l'image fixe
-(`contenu.jpg`) et `clips/`. Elle contient, dans l'ordre :
-- `:root` : les couleurs (marque, accent, texte), à remplir depuis la config projet ;
+`scripts/new.sh <dossier de sortie>` crée le projet. Dans `public/` : l'icône (`icon.png`), l'image fixe
+(`contenu.jpg`), `clips/`, et les plans stock. `src/Pub.tsx` contient, dans l'ordre :
 - une scène d'accroche (galerie de captures, barre de recherche « Aucun résultat ») ;
 - une scène téléphone : un écran **dessiné** (vidéo d'une autre app, bouton Partager, feuille
   « Partager vers… », doigt, tap sur l'icône, écran de lancement), puis les **vraies vidéos** de l'app
-  (tableau `shots` : vidéo, début, fin, vitesse, titre) calées image par image ;
+  (tableau `SHOTS` : fichier, début, fin, vitesse, durée du clip, titre) ;
 - une scène de fin (logo, promesse, gratuit, lien en bio).
+Les couleurs (marque, accent, texte) sont dans `:root` de `src/style.css`, le nom de l'app dans `APP`, à remplir
+depuis la config projet.
 
-Tout le mouvement dépend de `render(t)` (t en secondes) : jamais d'animation CSS ni de lecture vidéo libre,
-sinon le rendu image par image ne correspond plus. Une vidéo se cale avec `currentTime` et
-`renderAsync` attend `seeked`. Garde `window.DURATION` à jour.
+Tout le mouvement dépend de `t` (secondes, `useCurrentFrame() / fps`) : jamais d'animation CSS ni de lecture
+vidéo libre. Les briques de `src/lib.tsx` :
+- `seg(t, a, b, courbe)`, `lerp`, `outCubic`, `outBack`, `inOut`, `pop`, `slideIn` : les mouvements ;
+- `<Caption t a b lines>` : un titre de plan, la dernière ligne surlignée de l'accent ;
+- `<Plan src from to startAt rate clipDur style>` : un plan filmé, calé à l'image près, figé sur sa dernière
+  image s'il est plus court que son créneau. `clipDur` vient de `scripts/clips.sh dur`. Un plan qui s'arrête sur
+  une capture puis reprend (le tap sur un bouton) = deux `<Plan>` et l'image entre les deux ;
+- `<Background bg>` : le fond continu (plus bas) ;
+- `useCenter(ref, racine)` : le centre d'un élément dessiné, pour y amener le doigt.
+
+Trois pièges de Remotion :
+- `<OffthreadVideo>` (dans `<Plan>`) rend une `<img>`, pas une `<video>` : une règle CSS qui vise `video` ne
+  s'y applique pas. Place un plan par sa prop `style`.
+- Une image ou une vidéo passe par `<Img>` / `<Plan>` avec `staticFile()`, jamais par un `url(...)` en CSS :
+  Remotion n'attendrait pas son chargement avant de prendre l'image.
+- `<Freeze>` compte ses images depuis le début de sa `<Sequence>` : pour figer la fin d'un plan, une seule
+  séquence pour tout le plan (c'est ce que fait `<Plan>`), jamais une séquence à part pour la fin.
 
 Zones sûres TikTok sur 1080×1920 : pas de texte dans les 150 px du haut, les 420 px du bas, ni à
 droite au-delà de x = 920 entre y = 900 et y = 1600 (colonne de boutons). Les titres en haut au-dessus du
@@ -120,17 +137,18 @@ téléphone, ou au centre avec `left:50px;right:170px`.
 
 **Le fond ne coupe pas.** Quand l'accroche est une vraie vidéo (plan stock, cuisine, mains), elle continue
 derrière le téléphone, floutée et assombrie, au lieu d'une coupe vers un fond uni : le spectateur reste dans
-la même scène. `scripts/bg.js` le fait sans toucher à la composition : ajoute
-`<script src="bg.js"></script>` juste avant `</body>` (après le script de la composition) et passe la vidéo
-dans l'ancre, `pub.html#bg=stock/plan.mp4&from=4.9&start=3.5&rate=0.5&scene=sApp` (la vidéo de fond est à
-`start` s quand la composition est à `from` s, puis avance à `rate` ; une image fixe marche aussi). Choisis
-`start` = l'instant où l'accroche s'arrête dans ce plan, et `rate` pour ne pas dépasser la fin du plan. Une
-coupe franche reste possible quand elle est voulue (un autre plan stock qui illustre autre chose), pas par
-facilité de montage.
+la même scène. C'est la prop `bg` de la pub, que `<Background>` place en premier dans la scène téléphone :
+`--props '{"bg":{"src":"stock/plan.mp4","from":4.7,"to":17.2,"start":3.5,"rate":0.5,"clipDur":9}}'` (la vidéo
+de fond est à `start` s quand la pub est à `from` s, puis avance à `rate` ; une image fixe marche aussi).
+Choisis `start` = l'instant où l'accroche s'arrête dans ce plan, et `rate` pour ne pas dépasser la fin du
+plan. Une coupe franche reste possible quand elle est voulue (un autre plan stock qui illustre autre chose),
+pas par facilité de montage.
 
-Plusieurs vidéos qui partagent des morceaux (une accroche différente, même suite) : rends chaque morceau,
-puis colle-les avec `scripts/assemble.sh <sortie.mp4> <fichier:début:fin> ...` (image exacte, 30 i/s).
-Rends une fois par fond la partie téléphone, puisque son fond change avec l'accroche.
+**Plusieurs variantes** (une accroche différente, même suite) : ce sont des props. Ajoute ce qui change à
+`PubProps` (l'accroche, le fond, un bandeau), puis rends chaque variante avec son `--props`, ou déclare une
+`<Composition>` par variante dans `src/Root.tsx` et rends-la avec `COMP=<id>`. Chaque variante se rend
+entière (une vingtaine de secondes) : plus besoin de rendre des morceaux et de les coller.
+`scripts/assemble.sh` reste là pour coller des vidéos déjà rendues.
 
 Surlignage d'un mot (`.hl::before` en `z-index:-1`) : mets `isolation:isolate` sur `.hl`, sinon la couleur
 passe derrière le fond de la scène et le mot devient illisible.
@@ -149,11 +167,12 @@ pendant le tournage fait foi (un quota, une option payante).
 
 ## 5. Vérifier, puis rendre
 
-1. `node scripts/render.js pub.html captures/c --frames <un temps par plan>` puis regarde les captures
-   ensemble (planche `hstack`) : titres coupés ou qui débordent, texte hors zone sûre, vidéo pas calée
-   (première image au lieu de la bonne), emoji illisible sur la couleur d'accent, doigt qui ne tombe pas
-   sur l'icône. Corrige et recommence tant que ça ne va pas.
-2. `node scripts/render.js pub.html <sortie>.mp4` (environ 1 min pour 20 s).
+1. `scripts/render.sh <projet> captures/c --frames <un temps par plan>` puis regarde les captures
+   ensemble (planche `hstack`) : titres coupés ou qui débordent, texte hors zone sûre, vidéo pas calée,
+   emoji illisible sur la couleur d'accent, doigt qui ne tombe pas sur l'icône. Corrige et recommence tant que
+   ça ne va pas. `scripts/render.sh <projet> studio` ouvre la timeline dans le navigateur, pour relire le
+   montage en le faisant défiler ou le montrer à Thibault.
+2. `scripts/render.sh <projet> <sortie>.mp4 [--props …]` (environ 20 s pour 20 s de vidéo).
 3. Tire 6 à 8 images du MP4 final (`ffmpeg -vf select=...,tile=8x1`) et regarde-les avant de livrer.
 
 ## 6. Livrer

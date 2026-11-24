@@ -1,0 +1,14 @@
+{
+  "name": "video-pub",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render Pub out/pub.mp4 --crf=18"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.546",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.546"
+  }
+}

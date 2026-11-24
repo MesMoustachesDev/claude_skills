@@ -7,6 +7,7 @@
 #                                                                        un plan recadré, à sa taille (écran de montre sans l'heure)
 #   clips.sh join <sortie.mp4> <plan1.mp4> <plan2.mp4> [...]             met des plans bout à bout
 #   clips.sh still <video> <temps s> <recadrage w:h:x:y|-> <sortie.jpg>  une image fixe, recadrée ou non
+#   clips.sh dur <video> [...]                                           durée en secondes (le `clipDur` d'un <Plan>)
 #
 # Une image clé par image (-g 1) : la composition se cale sur n'importe quelle image sans flou.
 # Les enregistrements du simulateur ont un débit d'images variable (aucune image tant que l'écran ne bouge pas) :
@@ -40,5 +41,8 @@ case "$cmd" in
     if [ "$crop" = "-" ]; then vf="null"; else vf="crop=$crop"; fi
     "$FF" -y -loglevel error -ss "$t" -i "$v" -frames:v 1 -vf "$vf" -q:v 2 "$out"; echo "$out"
     ;;
-  *) sed -n 2,10p "$0"; exit 2 ;;
+  dur)
+    shift; for v in "$@"; do printf '%s %s\n' "$("$FF" -i "$v" 2>&1 | sed -nE 's/.*Duration: ([0-9]+):([0-9]+):([0-9.]+).*/\1 \2 \3/p' | awk '{printf "%.2f", $1*3600+$2*60+$3}')" "$v"; done
+    ;;
+  *) sed -n 2,11p "$0"; exit 2 ;;
 esac

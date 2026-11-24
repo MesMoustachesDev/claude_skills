@@ -1,0 +1,91 @@
+  :root {
+    --pink: #C46A87;          /* couleur de marque : depuis la config projet */
+    --pink-dark: #8E3F5A;
+    --ink: #2D3436;           /* texte principal : depuis la config projet */
+    --accent: #D4A574;        /* accent : depuis la config projet */
+    --night: #141114;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--night); }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif; color: #fff; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+  .scene { position: absolute; inset: 0; }
+  .abs { position: absolute; }
+
+  /* ---------- galerie de captures ---------- */
+  .gallery { position: absolute; left: -40px; top: 0; width: 1160px; display: grid;
+    grid-template-columns: repeat(3, 360px); gap: 26px; }
+  .shot { width: 360px; height: 640px; border-radius: 34px; overflow: hidden; position: relative;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  .shot .em { position: absolute; left: 50%; top: 40%; transform: translate(-50%,-50%); font-size: 170px; }
+  .shot .bar { position: absolute; left: 30px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.75); }
+  .shot .ui { position: absolute; right: 22px; bottom: 120px; width: 46px; display: flex; flex-direction: column; gap: 30px; }
+  .shot .ui i { display: block; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.8); }
+
+  /* ---------- titres ---------- */
+  .headline { position: absolute; left: 80px; right: 80px; text-align: center; font-weight: 800;
+    letter-spacing: -2px; line-height: 1.05; text-shadow: 0 6px 30px rgba(0,0,0,.55); }
+  .line { display: block; transform-origin: 50% 60%; }
+  .hl { display: inline-block; white-space: nowrap; position: relative; color: var(--ink); padding: 0 18px; text-shadow: none; }
+  .hl::before { content: ""; position: absolute; inset: 4px 0 0 0; background: var(--accent); border-radius: 14px;
+    transform-origin: left center; transform: scaleX(var(--w, 0)); z-index: -1; }
+  .hl span { position: relative; }
+
+  /* ---------- recherche ---------- */
+  .search { position: absolute; left: 110px; right: 110px; top: 520px; height: 130px; border-radius: 65px;
+    background: #fff; color: #222; display: flex; align-items: center; padding: 0 50px; gap: 26px;
+    font-size: 54px; font-weight: 600; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .search .ph { color: #999; }
+  .caret { display: inline-block; width: 5px; height: 60px; background: var(--pink); margin-left: 4px; vertical-align: middle; }
+  .noresult { position: absolute; left: 170px; right: 170px; top: 700px; border-radius: 40px; background: #fff;
+    color: #222; padding: 50px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .noresult b { display: block; font-size: 64px; margin-bottom: 14px; }
+  .noresult small { font-size: 38px; color: #777; }
+
+  /* ---------- téléphone ---------- */
+  .phone { position: absolute; left: 238px; top: 470px; width: 604px; height: 1290px; border-radius: 92px;
+    background: #0b0b0c; padding: 18px; box-shadow: 0 40px 120px rgba(60,0,25,.6), inset 0 0 0 4px #2a2a2c; }
+  .screen { position: relative; width: 568px; height: 1254px; border-radius: 76px; overflow: hidden; background: #fff; transform: translateZ(0); }
+
+  /* écran dessiné : vidéo TikTok */
+  .drawn { position: absolute; inset: 0; }
+  .status { position: absolute; left: 0; right: 0; top: 0; height: 90px; z-index: 30; font-size: 30px; font-weight: 700; }
+  .status .time { position: absolute; left: 70px; top: 30px; }
+  .status .island { position: absolute; left: 50%; top: 18px; width: 170px; height: 50px; margin-left: -85px; border-radius: 26px; background: #000; }
+  .tt { position: absolute; inset: 0; background: #1b1416; overflow: hidden; }
+  .tt .photo { position: absolute; left: -330px; top: 210px; width: 1230px; height: 760px; overflow: hidden; }
+  .tt .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .tt .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 62%, rgba(0,0,0,.65) 100%); }
+  .tt .tabs { position: absolute; left: 0; right: 0; top: 100px; text-align: center; font-size: 30px; font-weight: 700; color: rgba(255,255,255,.65); }
+  .tt .tabs b { color: #fff; border-bottom: 4px solid #fff; padding-bottom: 6px; margin-left: 30px; }
+  .tt .cap { position: absolute; left: 30px; right: 120px; bottom: 120px; font-size: 29px; font-weight: 600; line-height: 1.3; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .tt .cap b { display: block; font-size: 32px; margin-bottom: 8px; }
+  .tt .rail { position: absolute; right: 20px; bottom: 150px; display: flex; flex-direction: column; gap: 34px; align-items: center; }
+  .tt .rail .b { width: 74px; text-align: center; font-size: 22px; font-weight: 700; }
+  .tt .rail .b i { display: block; width: 66px; height: 66px; margin: 0 auto 6px; }
+  .tt .rail svg { width: 66px; height: 66px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+  .tt .rail .share { position: relative; }
+
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 520px; background: #F4F2F4; border-radius: 48px 48px 0 0;
+    color: #222; padding: 36px 30px; z-index: 10; }
+  .sheet h4 { font-size: 32px; text-align: center; margin-bottom: 40px; color: #444; font-weight: 700; }
+  .apps { display: flex; justify-content: space-between; }
+  .app { width: 118px; text-align: center; font-size: 23px; color: #333; position: relative; }
+  .app .ic { width: 118px; height: 118px; border-radius: 28px; margin-bottom: 12px; display: flex; align-items: center; justify-content: center; font-size: 58px; }
+  .app .ic img { width: 118px; height: 118px; border-radius: 28px; }
+  .ripple { position: absolute; left: 0; top: 0; width: 118px; height: 118px; border-radius: 34px; border: 8px solid var(--accent); opacity: 0; }
+  .finger { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; background: rgba(255,255,255,.55);
+    border: 6px solid #fff; box-shadow: 0 10px 30px rgba(0,0,0,.35); z-index: 20; opacity: 0; }
+  .splash { position: absolute; inset: 0; background: #D06587; z-index: 15; opacity: 0; display: flex; align-items: center; justify-content: center; }
+  .splash img { width: 300px; height: 300px; }
+
+  /* ---------- fin ---------- */
+  .end { background: radial-gradient(110% 70% at 50% 35%, #D07C98 0%, var(--pink) 45%, var(--pink-dark) 100%); }
+  .logo { position: absolute; left: 50%; top: 430px; width: 330px; height: 330px; margin-left: -165px; border-radius: 80px; overflow: hidden;
+    box-shadow: 0 30px 90px rgba(70,0,30,.5), 0 0 0 10px rgba(255,255,255,.9); }
+  .logo img { width: 100%; height: 100%; }
+  .brand { position: absolute; left: 0; right: 0; top: 840px; text-align: center; font-size: 124px; font-weight: 800; letter-spacing: -4px; }
+  .tag { position: absolute; left: 100px; right: 100px; top: 1000px; text-align: center; font-size: 56px; font-weight: 600; line-height: 1.2; }
+  .pill { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; border-radius: 60px; font-weight: 800; }
+  .free { top: 1190px; background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.6); font-size: 44px; padding: 22px 46px; }
+  .bio { top: 1330px; background: var(--accent); color: var(--ink); font-size: 56px; padding: 26px 60px; box-shadow: 0 18px 50px rgba(60,0,20,.45); }
