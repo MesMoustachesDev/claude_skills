@@ -54,6 +54,7 @@ tests), et la dernière sortie rouge du gauntlet.
    `core` ou `design` si c'est partagé, c'est dans `writes.extra`) plutôt que d'en créer un jumeau.
    Le gate `reinvented` attrape les doublons par nom et par corps ; Romain attrape les autres —
    et un jumeau trouvé après coup coûte une boucle complète.
+   Quand plusieurs points d'entrée construisent la même erreur à partir de la même source (exception, réponse), écris un seul helper appelé partout au lieu de recopier le bloc. (learn 2026-11-24, error_mapping_duplicated_at_entry_point, 2 runs)
 6. Quand tout est vert : ton gate une dernière fois. Le hook de fin le relance et te bloque s'il reste
    un rouge, un stub, un `print(`, un marqueur `TEMP`, ou un import hors couche.
 
