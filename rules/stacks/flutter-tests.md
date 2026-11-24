@@ -229,6 +229,7 @@ Future<void> emit(WidgetTester tester, List<Item> items) async {
 
 `Completer`, `pumpUntil`, `pumpAndSettle`, `expectLater` sur le stream ; jamais `Future.delayed`,
 `pump(Duration(seconds: …))` ni N `pump` de durée fixe, même recopiés d'un test voisin.
+Un harnais qui ouvre une page attend la fin de sa transition avant d'agir dessus (`pumpAndSettle`, ou `pumpUntil` sur l'animation de la route terminée), ou l'ouvre par une route sans transition (`PageRouteBuilder` avec `transitionDuration: Duration.zero`) : attendre seulement qu'un widget existe laisse taper pendant que la page glisse encore, hors de l'écran, et le tap ne fait rien (simple avertissement « would not hit test »). Avec les stubs, l'échec se confond avec le rouge attendu.
 Flow Maestro : avant de le geler, lis la hiérarchie d'écran (inspect_screen, ou screen-hierarchy du rejeu rouge) pour chaque texte asserté. Sur iOS, un texte peut être fusionné dans le nœud d'accessibilité d'un voisin (description + bouton d'une boîte) : asserte alors par regex `(?s).*<texte>.*` et vérifie qu'elle échoue encore sur l'ancien écran. (learn 2026-11-13, flow_platform_behavior_unverified, 2 runs)
 
 ## Égalité
