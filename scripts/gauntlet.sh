@@ -15,7 +15,8 @@
 # À lancer depuis n'importe où dans le repo du projet. Lit .claude/pipeline/feature_pipeline.md et, s'il
 # existe, .claude/features/<feature>/pipeline.json (mode create|extend, package cible).
 #   create : tout le package est dans le périmètre des gates.
-#   extend : le périmètre = fichiers et lignes ajoutés depuis base_branch ; les gates d'intégrité
+#   extend : le périmètre = fichiers et lignes ajoutés depuis base_branch (GAUNTLET_BASE le remplace : la cible
+#            d'une MR, pr_gauntlet.sh) ; les gates d'intégrité
 #            (compilation, tests, gel, deps, footprint, barrel, README) restent sur le package entier.
 # Hors pipeline : GAUNTLET_MODE=extend GAUNTLET_PACKAGE=features/x gauntlet.sh <check> <nom>
 # Exit 0 si tout est vert, 1 sinon. Écrit .claude/features/<feature>/.gauntlet/last_<profil>.{log,json}.

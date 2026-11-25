@@ -85,7 +85,9 @@ init_project_context() {
   [ -n "${GAUNTLET_CFG:-}" ] || [ -f "$CFG_FILE" ] || CFG_FILE="$PROJECT_ROOT/.claude/rules/feature_pipeline.md"
   [ -f "$CFG_FILE" ] || die "config absente : $PROJECT_ROOT/.claude/pipeline/feature_pipeline.md (lancer /feature init)"
 
-  BASE_BRANCH="$(cfg base_branch 'develop')"
+  # Base du diff : GAUNTLET_BASE (pr_gauntlet.sh : la cible de la MR, qui n'est pas toujours base_branch — MR
+  # empilée sur une autre branche de feature) > pipeline.json → base > base_branch de la config.
+  BASE_BRANCH="${GAUNTLET_BASE:-$(cfg base_branch 'develop')}"
 
   # APP_ROOT : le dossier de l'app Flutter (app_dir), là où vit .fvmrc. Toute commande dart/flutter lancée
   # hors d'un package (outils Dart du gauntlet, pub global) tourne depuis APP_ROOT : depuis la racine du
@@ -115,9 +117,9 @@ init_project_context() {
     # Gabarit (S|M|L, choisi au cadrage) : allège les étapes de jugement (QA sur une plateforme en S),
     # jamais les gates d'intégrité (compilation, suite verte, gel, deps, error_handling).
     SIZE="${GAUNTLET_SIZE:-$(pipeline_get .size)}"; SIZE="${SIZE:-M}"
-    # Base du diff : pipeline.json > config. Une feature peut partir d'une autre branche que base_branch.
+    # Base du diff : GAUNTLET_BASE > pipeline.json > config. Une feature peut partir d'une autre branche que base_branch.
     local pipeline_base; pipeline_base="$(pipeline_get .base)"
-    [ -n "$pipeline_base" ] && BASE_BRANCH="$pipeline_base"
+    [ -n "$pipeline_base" ] && [ -z "${GAUNTLET_BASE:-}" ] && BASE_BRANCH="$pipeline_base"
     PKG_REL="${GAUNTLET_PACKAGE:-$(pipeline_get .package)}"
     [ -n "$PKG_REL" ] || PKG_REL="$(cfg package_path 'features/{name}' | sed "s/{name}/$FEATURE/g")"
     PKG_REL="${PKG_REL%/}"
@@ -643,7 +645,8 @@ filter_excluded() {
   done
 }
 
-# merge_base — commit de référence pour les diffs (base_branch)
+# merge_base — commit de référence pour les diffs (BASE_BRANCH : un nom de branche, ou une ref distante complète
+# comme origin/feat/x, que pr_gauntlet.sh passe dans GAUNTLET_BASE)
 merge_base() {
   # The closest of the remote and local merge bases: a base branch with unpushed commits must not
   # drag them into the feature's perimeter.

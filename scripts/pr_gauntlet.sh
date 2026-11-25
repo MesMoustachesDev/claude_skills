@@ -5,7 +5,7 @@
 #
 # 1. checkout de la branche dans un worktree temporaire, pub get
 # 2. checks PR (taille, commits, lock, tests touchés)
-# 3. pour chaque package touché : gauntlet.sh pr en mode extend (périmètre = diff vs base)
+# 3. pour chaque package touché : gauntlet.sh pr en mode extend (périmètre = diff vs base, passée en GAUNTLET_BASE)
 #    + dedup_candidates (pour le jugement IA de /reviewPR)
 # 3b. graphify : update sur la PR + impact (consommateurs hors package, ordre de lecture) — n'influe pas sur le verdict
 # 4. report.md + logs dans --out (défaut ~/.cache/gauntlet/pr/<branche>), exit 1 si un check est rouge
@@ -254,7 +254,9 @@ fi
 for p in $pkgs; do
   name="$(basename "$p")"; [ "$p" = "." ] && name="$(basename "$PROJECT")"
   echo "## Package \`$p\`" >> "$report"; echo >> "$report"
-  export GAUNTLET_MODE=extend GAUNTLET_PACKAGE="$p" GAUNTLET_FEATURES_ROOT="$out/features" GAUNTLET_CFG="$wt_cfg"
+  # GAUNTLET_BASE : la ref contre laquelle les checks PR ont été mesurés ($mb), pas base_branch de la config. Une MR
+  # empilée (cible = une autre branche de feature) serait sinon mesurée avec tout le diff de ses MR parentes.
+  export GAUNTLET_MODE=extend GAUNTLET_PACKAGE="$p" GAUNTLET_FEATURES_ROOT="$out/features" GAUNTLET_CFG="$wt_cfg" GAUNTLET_BASE="$baseref"
   profile=pr; [ "$mutation" = 1 ] && profile=pr_mutation
   (cd "$wt" && "$GAUNTLET" "$profile" "$name") > "$out/$name.log" 2>&1; rc=$?
   [ "$rc" = 0 ] || pr_rc=1
