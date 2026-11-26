@@ -58,8 +58,12 @@ Rien dans Leads CTO ne dit qui a travaillé avec moi : la colonne entreprise de 
 ### 3. Levées de fonds (signal 2)
 
 1. Deux recherches web, 7 derniers jours : « lève des fonds application mobile », « levée de fonds startup app », sur la presse tech française (Maddyness, FrenchWeb, Les Échos Start, JDN, Usine Digitale, Siècle Digital).
-2. Ne garde que les boîtes dont une app est visible sur un store : une recherche web « <entreprise> app store » ou « <entreprise> play store » qui renvoie une page `apps.apple.com` ou `play.google.com` au nom de l'entreprise. Sinon, écartée.
-3. Même doublon, même recoupement FM, même recherche de personne, même forme de message (la première phrase porte sur la levée et ce qu'elle annonce côté produit), même relance.
+2. Garde la boîte si **l'un** de ces trois angles mobiles tient, et note lequel :
+   - **`app`** : une app est visible sur un store (une recherche web « <entreprise> app store » ou « <entreprise> play store » renvoie une page `apps.apple.com` ou `play.google.com` à son nom) ;
+   - **`annoncée`** : l'article ou le site annonce un produit mobile (lancer une app, une app pour ses clients ou ses équipes terrain, passer du web au mobile) ;
+   - **`probable`** : pas d'app, mais un produit grand public ou terrain où une app est le prochain pas évident (marketplace, services à domicile, santé, retail, mobilité).
+   Une levée sans aucun de ces angles (SaaS B2B pur, deeptech, biotech, infra) est écartée sans bruit : pas d'app n'est pas un frein, c'est l'absence de besoin mobile qui en est un.
+3. Même doublon, même recoupement FM, même recherche de personne, même forme de message (la première phrase porte sur la levée et ce qu'elle annonce côté produit), même relance. Le message suit l'angle : `app`, il parle de leur app ; `annoncée`, de l'app qu'ils annoncent ; `probable`, il ne suppose rien et pose la question (est-ce qu'une app est prévue avec cette levée). La ligne du signal dit l'angle (« app sur les stores », « app annoncée », « pas encore d'app »).
 
 ### 3b. Clients freelance passés (signaux 3 et 4)
 

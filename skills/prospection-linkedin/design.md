@@ -102,11 +102,16 @@ Faite en dernier, après le rendu des signaux, pour que la question ne bloque pa
 
 - 2 recherches web, 7 derniers jours : « lève des fonds application mobile », « levée de fonds startup app »
   sur la presse tech française (Maddyness, FrenchWeb, Les Échos Start, JDN, Usine Digitale, Siècle Digital).
-- Ne garde que les boîtes dont une app est visible sur un store : une recherche web « <entreprise> app
-  store » ou « play store » qui renvoie une page `apps.apple.com` ou `play.google.com` nommant l'entreprise.
-  Sans app visible, écartée.
+- Garde la boîte si l'un des trois angles mobiles tient : `app` (une app visible sur un store, page
+  `apps.apple.com` ou `play.google.com` à son nom), `annoncée` (l'article ou le site annonce un produit
+  mobile), `probable` (pas d'app, mais un produit grand public ou terrain où une app est le prochain pas
+  évident). Écartée seulement sans aucun angle mobile (SaaS B2B pur, deeptech, biotech, infra).
+- Pourquoi (2026-11-26, décision de Thibault) : l'ancien filtre « app visible sur un store, sinon écartée »
+  jetait les boîtes qui n'ont pas encore d'app, celles à qui Thibault peut justement la construire. Ce qui
+  doit écarter une levée, c'est l'absence de besoin mobile, pas l'absence d'app.
 - Même règle de doublon, même recherche de personne, même forme de message (première phrase sur la levée et
-  ce qu'elle annonce côté produit), même relance.
+  ce qu'elle annonce côté produit), même relance. Le message suit l'angle : `probable` ne suppose pas l'app,
+  il demande si une app est prévue avec la levée.
 
 ### 4.4 Missions FM à repêcher
 
