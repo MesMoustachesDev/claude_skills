@@ -81,6 +81,7 @@ Pose-toi ces questions :
 - Un garde-fou vérifie-t-il des valeurs connues (ids de test, clés, noms d'env) ? Il les compare à la liste exacte attendue, pas à un préfixe ni à un motif qui laisse passer les fautes de frappe. (learn 2026-11-23, guard_pattern_too_narrow, 2 runs)
 - Traite-t-il plusieurs éléments en boucle, où l'un peut échouer ? Un test prouve qu'un échec n'interrompt ni ne contamine les éléments suivants, et dit ce qui remonte. (learn 2026-11-23, loop_partial_failure_untested, 2 runs)
 - Lit-il une entrée de la plateforme ou de la config (URL, payload natif, Remote Config) ? Le test lui donne l'entrée telle que la plateforme la livre (URL brute, payload réel, valeurs différentes des défauts du code), jamais une forme déjà nettoyée. (learn 2026-11-30, test_feeds_preprocessed_platform_input, 2 runs)
+- Un catch traite-t-il toutes les erreurs d'un SDK pareil ? Un test par cause qui change ce que voit l'utilisateur, avec un garde-fou par critère de reconnaissance (même code et autre message, même message et autre code). (learn 2026-11-30, sdk_error_type_assumed_exhaustive, 2 runs)
 
 Présente à l'utilisateur un résumé de ta compréhension et les scénarios de test que tu prévois AVANT de coder. Format :
 
