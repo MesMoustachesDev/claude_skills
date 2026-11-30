@@ -96,3 +96,4 @@ Pour chaque package touché, tranche explicitement `ok` / `ko` :
   méthodes ou plus d'un repository ou d'un use case → suggestion : un décorateur qui implémente la même
   interface et enveloppe l'autre, nommé par un adjectif (`CachedXRepository`, `LoggedXRepository`),
   assemblé dans les providers. (article de Romain Rochegude, « Rethinking hexagonal architecture with Elegant Objects », 2026-11-03)
+- **Identité stable d'un contenu à état** : une condition qui change pendant la vie d'un écran (taille, mode, révision) ne choisit jamais entre deux structures ou deux clés autour d'un contenu à état (`if/else` SwiftUI autour d'un même contenu, `ValueKey` qui change) : une seule structure, seules les valeurs varient ; sinon défilement, `@State` et feuille ouverte sont perdus → critique. (learn 2026-11-30, keyed_rebuild_loses_widget_state, 2 runs)
