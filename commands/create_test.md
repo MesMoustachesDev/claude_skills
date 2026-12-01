@@ -83,6 +83,7 @@ Pose-toi ces questions :
 - Lit-il une entrée de la plateforme ou de la config (URL, payload natif, Remote Config) ? Le test lui donne l'entrée telle que la plateforme la livre (URL brute, payload réel, valeurs différentes des défauts du code), jamais une forme déjà nettoyée. (learn 2026-11-30, test_feeds_preprocessed_platform_input, 2 runs)
 - Un catch traite-t-il toutes les erreurs d'un SDK pareil ? Un test par cause qui change ce que voit l'utilisateur, avec un garde-fou par critère de reconnaissance (même code et autre message, même message et autre code). (learn 2026-11-30, sdk_error_type_assumed_exhaustive, 2 runs)
 - Ajoute-t-il une étape au build release (minification, envoi de symboles, phase de build conditionnelle) ? Un test fixe sa condition (build signée, archive), pas seulement sa présence (learn 2026-12-01, release_pipeline_untested, 2 runs)
+- Ajoute-t-il un réglage de build (plugin, phase, propriété Gradle) ? Un test échoue si on le retire ou si sa condition change (learn 2026-12-01, build_config_without_test, 2 runs)
 
 Présente à l'utilisateur un résumé de ta compréhension et les scénarios de test que tu prévois AVANT de coder. Format :
 
