@@ -24,6 +24,7 @@ font partie de la grille.
 - Injection potentielle (SQL, commandes shell, etc.)
 - Inputs non validés / non sanitizés
 - Permissions trop larges
+- Une clé d'environnement ajoutée ou portée sans lecteur dans le code de l'app : un champ d'Env lu par personne est signalé (learn 2026-12-01, client_env_embeds_unused_secret, 2 runs)
 
 **Performance**
 - Requêtes ou opérations lourdes dans des boucles
