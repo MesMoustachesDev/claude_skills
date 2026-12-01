@@ -24,6 +24,7 @@ Robolectric va dans `src/test`.
 
 Lancer un fichier : `./gradlew :<module>:testDebugUnitTest --tests '<paquet>.<Classe>'` (ou
 `stack.sh get test_files_cmd` puis le chemin du fichier : le lanceur le traduit).
+- Dans un projet KMP, renseigne toujours `lint_cmd` de `repro.json` avec une tâche qui existe (ex. `./gradlew :androidApp:lintVitalRelease`) : le lint par défaut du gauntlet lance `:lintDebug` à la racine Gradle, absente d'un projet KMP. (learn 2026-12-01, gauntlet_default_lint_missing_for_kmp, 2 runs)
 
 ## Structure du fichier test
 
