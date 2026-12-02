@@ -110,6 +110,7 @@ autre use case, rend `Either<ErrorEntity, T>` : un `Future<void>` sur une telle 
 - Un appel de plugin natif qui ne répond qu'à un callback (init de SDK…) est borné par un `timeout` dans la data source ; le dépassement devient l'erreur typée, rapportée comme les autres. (learn 2026-11-20, unbounded_wait_on_platform_callback, 2 runs)
 - Le barrel n'exporte aucun symbole `@visibleForTesting` : un fichier qui en contient s'exporte avec `export … show <symboles publics>`. (learn 2026-11-20, barrel_exports_data_layer, 2 runs)
 - Quand une correction change la valeur qu'une opération enregistre ou applique (normalisation, filtre, cible), chaque endroit de l'écran qui l'affiche (aperçu, pastille, compteur, récapitulatif) lit la même valeur transformée, et un test le vérifie. (learn 2026-11-23, screen-vs-effect-divergence, 2 runs)
+- Un package tiers que core réexporte déjà s'importe via core, jamais en dépendance directe du package (learn 2026-12-02, third_party_dep_bypasses_core, 2 runs)
 
 ## Spec (Sophie, Camille)
 
