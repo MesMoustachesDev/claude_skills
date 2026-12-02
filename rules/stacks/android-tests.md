@@ -25,6 +25,7 @@ Robolectric va dans `src/test`.
 Lancer un fichier : `./gradlew :<module>:testDebugUnitTest --tests '<paquet>.<Classe>'` (ou
 `stack.sh get test_files_cmd` puis le chemin du fichier : le lanceur le traduit).
 - Dans un projet KMP, renseigne toujours `lint_cmd` de `repro.json` avec une tâche qui existe (ex. `./gradlew :androidApp:lintVitalRelease`) : le lint par défaut du gauntlet lance `:lintDebug` à la racine Gradle, absente d'un projet KMP. (learn 2026-12-01, gauntlet_default_lint_missing_for_kmp, 2 runs)
+- Dans un projet KMP dont le bug passe par du Swift, `repro.json → test_paths` inclut dès le premier gel le dossier XCTest de l'app iOS (`kmp/iosApp/<App>Tests/*`), sinon le hook refuse d'y écrire le test (learn 2026-12-02, test_paths_miss_platform_test_dir, 2 runs)
 
 ## Structure du fichier test
 
