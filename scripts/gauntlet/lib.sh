@@ -48,16 +48,17 @@ hook_agent_transcript() {
 }
 # hook_worktree_root feature|fix <cwd> <fichier ou ""> <transcript de l'agent ou ""> — le worktree du run :
 # celui du fichier écrit, puis du cwd, puis du prompt de l'agent (ligne « Racine : », sinon le premier
-# .claude/worktrees/<feature|fix>-<nom> cité). /fix et /feature créent leurs worktrees à ces chemins.
+# .claude/worktrees/<dossier> cité dont la branche est <feature|fix>/…). Le dossier n'a pas de nom imposé :
+# run_worktree.sh crée .claude/worktrees/<kind>-<nom>, ou garde le worktree de la session (ADR 0023).
 hook_worktree_root() {
   local kind="$1" r wt pat
-  pat='/[^ "`'"'"'\\]*/\.claude/worktrees/'"$kind"'-[A-Za-z0-9_.-]*'
+  pat='/[^ "`'"'"'\\]*/\.claude/worktrees/[A-Za-z0-9_.-]+'
   r="$(run_root_from "$kind/" "$3")" && { printf '%s\n' "$r"; return 0; }
   r="$(run_root_from "$kind/" "$2")" && { printf '%s\n' "$r"; return 0; }
   [ -n "$4" ] && [ -f "$4" ] || return 1
-  wt="$(grep -m1 'Racine' "$4" | grep -oE "$pat" | head -1)"
-  [ -n "$wt" ] || wt="$(head -c 400000 "$4" | grep -oE "$pat" | head -1)"
-  r="$(run_root_from "$kind/" "$wt")" && { printf '%s\n' "$r"; return 0; }
+  for wt in $(grep -m1 'Racine' "$4" | grep -oE "$pat") $(head -c 400000 "$4" | grep -oE "$pat" | awk '!s[$0]++' | head -20); do
+    r="$(run_root_from "$kind/" "$wt")" && { printf '%s\n' "$r"; return 0; }
+  done
   return 1
 }
 # hook_feature_root <cwd> <fichier ou ""> <transcript ou ""> — le worktree de la feature

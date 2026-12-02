@@ -58,7 +58,9 @@ dans cet ordre :
 Sors du worktree avec `ExitWorktree` `action: "keep"` : la branche `fix/<nom>` reste, prête à être
 mergée par le dev. Donne-lui la commande de nettoyage à lancer après le merge, sans l'exécuter (le
 dossier du fix, non suivi, est archivé : d'où `--force` ; le simulateur du fix part avec) :
-`~/.claude/scripts/sim.sh remove fix-<nom>; git worktree remove --force .claude/worktrees/fix-<nom> && git branch -d fix/<nom>`.
+`~/.claude/scripts/sim.sh remove fix-<nom>; git worktree remove --force <worktree> && git branch -d fix/<nom>`. Le worktree adopté (celui de la session, `run_worktree.sh` → `here`) : pas
+d'`ExitWorktree`, et pas de `git worktree remove` dans la commande — l'app le supprime en archivant la session ;
+la commande garde le reste, et `git branch -d` se lance après l'archivage.
 
 Termine par 6 lignes : cause, pourquoi raté, test, correction, learn (règles ajoutées ou « aucune
 récurrence »), chemin de l'evidence. Si la cause

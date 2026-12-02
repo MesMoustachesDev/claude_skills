@@ -32,3 +32,4 @@ se supprime pas.
 | [0020](0020-orchestrateur-sans-code.md) | L'orchestrateur d'un /feature ou d'un /fix ne lit pas de code : la question part à l'agent de l'étape | acceptée |
 | [0021](0021-bastien-neuf-en-boucle-de-revue.md) | Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris | acceptée |
 | [0022](0022-relecteur-neuf-a-chaque-passe.md) | Chaque nouvelle passe d'un relecteur (Victor, Romain, Gaëlle, Camille) est un agent neuf, qui reçoit sa revue d'avant | acceptée |
+| [0023](0023-un-worktree-par-session.md) | Un /feature ou un /fix lancé dans un worktree de session le garde, au lieu d'en créer un second | acceptée |

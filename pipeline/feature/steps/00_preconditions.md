@@ -3,20 +3,25 @@
 - Racine : `git rev-parse --show-toplevel`. Nom valide (`^[a-z][a-z0-9_]*$`).
 - **Worktree, jamais de `git checkout` dans le checkout principal.** D'autres sessions y travaillent :
   changer sa branche fait atterrir leurs commits sur la branche de la feature. Tout le pipeline tourne
-  dans `.claude/worktrees/feature-<nom>/`, sur la branche `feature/<nom>` — à faire **avant** de lire
-  ou créer `pipeline.json`, qui vit dans le worktree :
-  - `git worktree list` montre déjà `feature/<nom>` → `EnterWorktree` avec `path` = ce chemin (reprise).
+  dans un worktree sur la branche `feature/<nom>` — **un seul par session** (ADR 0023) — à faire
+  **avant** de lire ou créer `pipeline.json`, qui vit dans le worktree :
   - **`<base>`** : `base_branch` de la config. **Sous-feature d'un epic (`--parent <epic>`)** :
     `feature/<epic>` dès que cette branche existe (`git rev-parse --verify feature/<epic>` ou
     `origin/feature/<epic>`) — la sous-feature en part, sa MR y revient, et c'est la base du diff des
     gates. Seule exception : `/epic` a proposé de partir de la branche d'une dépendance encore en MR
     (`feature/<dep>`). Annonce la base avant de créer le worktree, avec le bloc « ce que tu
     tranches sans lui » (`pipeline/conduite.md`) : quelle branche, pourquoi, ce que ça change pour la MR.
-  - Sinon : `git fetch origin <base>` (ignore l'échec hors ligne), puis
-    `git worktree add .claude/worktrees/feature-<nom> -b feature/<nom> <base>` (si la branche existe
-    sans worktree : `git worktree add .claude/worktrees/feature-<nom> feature/<nom>`), puis
-    `EnterWorktree` avec ce `path`. Les sous-agents, les hooks et le gauntlet prennent le worktree
-    pour racine.
+  - `git fetch origin <base>` (ignore l'échec hors ligne), puis
+    `bash ~/.claude/scripts/run_worktree.sh feature <nom> <base>`. Il décide seul, sans question ; sa
+    dernière ligne `worktree: <cas> <chemin> <enter|here>` est le worktree du run, `<worktree>` partout ensuite :
+    - `resume` : `feature/<nom>` a déjà son worktree (reprise) ;
+    - `adopted` : la session est déjà dans son worktree de session (branche `claude/*`) : il est gardé,
+      sa branche renommée `feature/<nom>` (repartie de `<base>` si elle était vide ; sinon le script dit
+      ce qui suit — dis-le avec le bloc « ce que tu tranches sans lui ») ;
+    - `created` : `.claude/worktrees/feature-<nom>`, créé depuis le checkout principal.
+    `enter` → `EnterWorktree` avec ce `path` ; `here` → la session y est déjà, pas d'`EnterWorktree`.
+    Les sous-agents, les hooks et le gauntlet prennent le worktree pour racine (par sa branche, pas
+    par le nom du dossier).
   - **Carte graphify** : `bash ~/.claude/scripts/graphify.sh prepare <worktree>` (contrat :
     `~/.claude/pipeline/graphify.md`). Lis la dernière ligne de stdout : `absent` → ne parle pas de graphify
     et continue ; `stale` ou `échec` → note la ligne et continue sans carte. Sur `ok`, garde la valeur

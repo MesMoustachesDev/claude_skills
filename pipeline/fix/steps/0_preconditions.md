@@ -6,12 +6,17 @@ Création comme reprise, une fois par session, avant l'étape que donne `steps.p
 - Racine : `git rev-parse --show-toplevel`. Nom valide (`^[a-z][a-z0-9_]*$`).
 - **Worktree, jamais de `git checkout` dans le checkout principal.** D'autres sessions y travaillent :
   changer sa branche fait atterrir leurs commits sur la branche du fix. Tout le pipeline tourne dans
-  `.claude/worktrees/fix-<nom>/`, sur la branche `fix/<nom>` :
-  - `git worktree list` montre déjà `fix/<nom>` → `EnterWorktree` avec `path` = ce chemin (reprise).
-  - Sinon : `git worktree add .claude/worktrees/fix-<nom> -b fix/<nom> HEAD` depuis le checkout
-    principal (sa branche courante devient `base_branch`), puis `EnterWorktree` avec ce `path`. La
-    session et les sous-agents travaillent alors dans le worktree ; `git rev-parse --show-toplevel`,
-    les hooks et le gauntlet le prennent pour racine.
+  un worktree sur la branche `fix/<nom>` — **un seul par session** (ADR 0023) :
+  - `<base>` = la branche courante du checkout principal (le premier de `git worktree list`) ; elle
+    devient `base_branch`.
+  - `bash ~/.claude/scripts/run_worktree.sh fix <nom> <base>`. Il décide seul ; sa dernière ligne
+    `worktree: <cas> <chemin> <enter|here>` est le worktree du fix, `<worktree>` partout ensuite :
+    `resume` (reprise), `adopted` (le worktree de session, branche `claude/*`, est gardé et sa branche
+    renommée `fix/<nom>` ; s'il avait déjà du travail, le script le dit : dis-le avec le bloc « ce que
+    tu tranches sans lui »), `created` (`.claude/worktrees/fix-<nom>` depuis le checkout principal).
+    `enter` → `EnterWorktree` avec ce `path` ; `here` → la session y est déjà. La session et les
+    sous-agents travaillent dans le worktree ; `git rev-parse --show-toplevel`, les hooks et le
+    gauntlet le prennent pour racine.
   - Les modifications non commitées du checkout principal ne suivent pas : signale-le au dev si
     `git status --short` y est non vide et qu'elles touchent le périmètre du bug.
   - **Fichiers non versionnés** (création comme reprise) : `bash ~/.claude/scripts/worktree_untracked.sh

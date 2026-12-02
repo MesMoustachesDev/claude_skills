@@ -24,7 +24,7 @@ Argument : **$ARGUMENTS**
 ```
 
 **Un epic est une feature parente en L.** Son état est celui de `/feature` : le worktree
-`.claude/worktrees/feature-<nom>/`, `.claude/features/<nom>/pipeline.json` avec `size: L`, `split`
+de la branche `feature/<nom>` (`run_worktree.sh`), `.claude/features/<nom>/pipeline.json` avec `size: L`, `split`
 (les sous-features), `issue` (le ticket de l'epic), `discussion.md`, `cadrage.md`,
 `split/<sous>.md`. Rien de neuf à inventer : `pipeline.sh next` sait déjà afficher le découpage et
 l'avancement des sous-features (« 2/3 »), `pipeline.sh init --parent` relie une
@@ -85,7 +85,7 @@ vu et validé le contenu exact.
 
 ## `/epic <nom> "<description>"` — nouvel epic
 
-1. **Préconditions** : `00_preconditions.md` en entier (worktree `feature-<nom>`, graphe, doctor,
+1. **Préconditions** : `00_preconditions.md` en entier (worktree `feature/<nom>`, graphe, doctor,
    `pipeline.sh init <nom> …`), avec deux différences : `pipeline.sh size <nom> L
    "epic"` juste après `init`, et la partie A d'`issue.md` porte sur le ticket **de l'epic**.
    Déjà un `pipeline.json` pour ce nom → c'est une reprise (plus bas).
@@ -121,7 +121,8 @@ vu et validé le contenu exact.
    Ticket d'epic déjà existant (partie A) : seuls les enfants sont créés, et le parent reçoit la
    checklist (`link`) — mise à jour de sa description montrée dans le même lot.
 5. **Plan, avant tout lancement** : `ExitWorktree` `action: "keep"` (une session isolée dans le worktree
-   ne peut pas écrire dans le checkout principal), puis écris le plan de l'epic (« Le plan de l'epic »).
+   ne peut pas écrire dans le checkout principal ; worktree adopté, `here` : pas d'`ExitWorktree`, écris
+   le plan par son chemin absolu dans le checkout principal), puis écris le plan de l'epic (« Le plan de l'epic »).
    C'est la pièce que Thibault regarde : le panneau Pipeline ne montre l'epic que par lui.
 6. **Lancement** : chaque morceau sans dépendance (ou dont les dépendances sont mergées) part tout de
    suite dans sa session (« Lancer une sous-session »). Pas de spec ni de contrats ici : chaque

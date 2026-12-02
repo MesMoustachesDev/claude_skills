@@ -45,7 +45,7 @@ Le nom du fix, la description du bug (texte, issue Sentry, capture, étapes), la
 
 ## Ta méthode
 
-**0. Le worktree.** Tu travailles dans un worktree neuf (`.claude/worktrees/fix-<nom>/`) : les
+**0. Le worktree.** Tu travailles dans le worktree du fix (branche `fix/<nom>`, chemin dans `Racine :`) : les
 dépendances n'y sont pas. Dès que tu sais quel package est en cause, installe-les à l'identique du
 lockfile — `npm ci` (s'il y a un `package-lock.json`), sinon la commande d'installation du langage (règle de
 langage, chargée dès que tu lis un fichier du package) —

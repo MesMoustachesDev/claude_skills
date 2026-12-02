@@ -136,7 +136,9 @@ Puis, **dans cet ordre** :
 terminée). Sors du worktree avec `ExitWorktree` `action: "keep"` (la branche reste
 pour la MR) et donne la commande de nettoyage à lancer après le merge, sans l'exécuter (le dossier du
 run, non suivi, est archivé : d'où `--force` ; le simulateur QA de la feature part avec) :
-`~/.claude/scripts/sim.sh remove feature-<nom>; git worktree remove --force .claude/worktrees/feature-<nom> && git branch -d feature/<nom>`.
+`~/.claude/scripts/sim.sh remove feature-<nom>; git worktree remove --force <worktree> && git branch -d feature/<nom>`. Le worktree adopté (celui de la session, `run_worktree.sh` → `here`) : pas
+d'`ExitWorktree`, et pas de `git worktree remove` dans la commande — l'app le supprime en archivant la session ;
+la commande garde le reste, et `git branch -d` se lance après l'archivage.
 `qa_devices.<pf>.mode = reuse` : l'appareil n'appartient pas à la feature, retire `sim.sh remove` de la
 commande. Android `fresh` ou `prepared` : ajoute `adb -s $(cat .claude/features/<nom>/.gauntlet/android_serial) emu kill`
 (instance jetable, rien à supprimer de l'AVD).
