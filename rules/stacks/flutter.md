@@ -111,6 +111,7 @@ autre use case, rend `Either<ErrorEntity, T>` : un `Future<void>` sur une telle 
 - Le barrel n'exporte aucun symbole `@visibleForTesting` : un fichier qui en contient s'exporte avec `export … show <symboles publics>`. (learn 2026-11-20, barrel_exports_data_layer, 2 runs)
 - Quand une correction change la valeur qu'une opération enregistre ou applique (normalisation, filtre, cible), chaque endroit de l'écran qui l'affiche (aperçu, pastille, compteur, récapitulatif) lit la même valeur transformée, et un test le vérifie. (learn 2026-11-23, screen-vs-effect-divergence, 2 runs)
 - Un package tiers que core réexporte déjà s'importe via core, jamais en dépendance directe du package (learn 2026-12-02, third_party_dep_bypasses_core, 2 runs)
+- Le correctif n'ajoute aucune alerte de `dart analyze` sur ses propres lignes (longueur de ligne comprise) : lance-le sur les fichiers touchés avant de rendre la main (learn 2026-12-02, analyze_warnings_added_without_lint_gate, 2 runs)
 
 ## Spec (Sophie, Camille)
 
