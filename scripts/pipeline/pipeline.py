@@ -354,6 +354,10 @@ def prompt_items(c, names):
             f = os.path.join(c.root, ".claude", "rules", name)
             if os.path.isfile(f):
                 lines.append(f"{name} : {_rel(c, f)}")
+        elif name == "create_feature_templates.md":   # hors de rules/ (ADR 0008, 2026-12-03)
+            f = os.path.join(c.root, ".claude", "pipeline", name)
+            if os.path.isfile(f):
+                lines.append(f"{name} : {_rel(c, f)}")
         elif name == "feature_pipeline.md":
             lines.append(f"feature_pipeline.md : {_rel(c, c.cfg_file)}")
         elif name == "reviewPR.md":
@@ -394,13 +398,13 @@ LAUNCH = {
          "create_feature_rules.md", "cap", ANSWERS]),
     ],
     "contracts_draft": [("Arthur", "feature-architect", ["mode brouillon", "cadrage.md", "spec.md", "archi.json",
-                         "create_feature_rules.md", "brick", "graphify_graph", ANSWERS])],
+                         "create_feature_rules.md", "create_feature_templates.md", "brick", "graphify_graph", ANSWERS])],
     "dedup": [("Denis", "feature-dedup", ["dedup_candidates.json", "cadrage.md"])],
     "spec_contracts": [("Sophie", "feature-specifier", ["mode contrats", "spec.md", "cadrage.md", "contracts",
                         "contrats écrits par Thibault : la spec les décrit, elle ne les change pas", "cap", ANSWERS])],
     "contracts": [("Arthur", "feature-architect", ["mode complétion", "spec.md", "contracts",
                    "fichiers de Thibault : n'y ajoute que des imports ou des part", "create_feature_rules.md",
-                   "create_screen_rules.md", "brick", ANSWERS])],
+                   "create_feature_templates.md", "create_screen_rules.md", "brick", ANSWERS])],
     "test_plan": [("Théo-liste", "feature-test-planner", ["spec.md", "cadrage.md", "archi.json"])],
     "test_plan_review": [("Gaëlle", "feature-test-reviewer", ["mode liste", "spec.md", "cadrage.md", "archi.json",
                           "tests_plan.json"])],

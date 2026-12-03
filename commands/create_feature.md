@@ -12,11 +12,13 @@ Ce skill ne connaît rien à ton langage, ton framework, ou ton architecture. To
 
 ## Étape 1 — Charger les règles projet
 
-Cherche un fichier `create_feature_rules.md` dans `.claude/rules/` à la racine du repo Git.
+Cherche un fichier `create_feature_rules.md` dans `.claude/rules/` à la racine du repo Git, et les modèles de
+fichiers dans `.claude/pipeline/create_feature_templates.md` (hors de `rules/` pour ne pas être chargés d'office :
+ils ne servent qu'ici et chez Arthur, ADR 0008). Un projet pas encore coupé garde ses modèles dans le premier.
 
 ### Si le fichier existe :
 
-Lis-le intégralement avec l'outil `Read`. Il contient :
+Lis-le intégralement avec l'outil `Read`, puis `create_feature_templates.md` s'il existe. Ensemble, ils contiennent :
 - Le contexte technique (langage, framework, architecture)
 - La structure cible du feature
 - Les questions à poser à l'utilisateur
@@ -32,7 +34,7 @@ Lis-le intégralement avec l'outil `Read`. Il contient :
 2. Vérifie s'il existe des gabarits préfabriqués : un dossier par langage, `~/.claude/stacks/<langage>/templates/`
 3. Liste-les via `ls -d ~/.claude/stacks/*/templates/` ; le langage du projet : `bash ~/.claude/scripts/stack.sh detect .`
 4. Demande à l'utilisateur via `AskUserQuestion` :
-   - Choisir un template existant (ex : le langage détecté) → copier `~/.claude/stacks/{choice}/templates/create_feature_rules.md` dans `.claude/rules/`
+   - Choisir un template existant (ex : le langage détecté) → copier `~/.claude/stacks/{choice}/templates/create_feature_rules.md` dans `.claude/rules/` et `create_feature_templates.md` dans `.claude/pipeline/`
    - Créer un template from scratch → demande à l'utilisateur de décrire brièvement son stack et ses conventions, puis génère un `create_feature_rules.md` minimal dans `.claude/rules/`
    - Annuler
 
@@ -58,7 +60,7 @@ Si l'emplacement dépend de l'architecture du projet (ex: chercher un dossier `f
 
 ## Étape 4 — Générer la structure
 
-Applique **exactement** les templates définis dans le fichier de règles, en :
+Applique **exactement** les templates définis dans les modèles de fichiers (`create_feature_templates.md`, à défaut le fichier de règles), en :
 
 1. Respectant la structure de dossiers décrite
 2. Appliquant les conventions de nommage (transformation du nom de feature : snake_case → PascalCase, camelCase, etc. selon le template)
@@ -80,7 +82,7 @@ Utilise l'outil `Write` pour créer chaque fichier. Vérifie que les dossiers pa
 
 ## Étape 6 — Actions post-génération
 
-Applique les actions définies dans la section "Post-génération" du fichier de règles (ex: mettre à jour un fichier racine, afficher un rappel à l'utilisateur, etc.).
+Applique les actions définies dans la section "Post-génération" des modèles de fichiers (à défaut, du fichier de règles) (ex: mettre à jour un fichier racine, afficher un rappel à l'utilisateur, etc.).
 
 Si le fichier de règles ne définit rien, ne fais rien de plus.
 

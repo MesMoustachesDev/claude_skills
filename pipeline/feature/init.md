@@ -27,14 +27,23 @@
    Les clés propres au langage (versions de bibliothèques que lit le brick, par exemple) : la règle de
    langage dit où les lire — la version résolue du lockfile, pas celle déclarée.
 3. **Règles de code** — si `.claude/rules/create_feature_rules.md` manque : propose le template global
-   (comme `/create_feature`), copie-le dans `.claude/rules/`.
+   (comme `/create_feature`), copie-le dans `.claude/rules/`, et `create_feature_templates.md` du langage
+   dans `.claude/pipeline/`. Les modèles de fichiers ne servent qu'à créer un package : ils ne sont pas
+   chargés d'office (ADR 0008, amendement du 2026-12-03). Si `.claude/rules/create_feature_rules.md`
+   existe et contient encore ses modèles de fichiers (une section « Templates de fichiers », « Gabarits
+   de fichiers », « Infrastructure de test » qui génère des squelettes, « Post-génération », ou de longs
+   blocs de code à recopier), propose en une question de les sortir vers
+   `.claude/pipeline/create_feature_templates.md` (même coupe que le gabarit du langage ; conventions,
+   structure, questions, conventions tranchées et leçons restent dans `rules/`), sur une branche du projet,
+   jamais sur `base_branch`.
 3b. **Règles d'écran** — si `.claude/rules/create_screen_rules.md` manque : copie le
    template `create_screen_rules.md`. Son frontmatter `paths:` la réserve aux fichiers de présentation :
    ajuste les globs à l'arbre du projet (dossiers des écrans, des widgets, du design system). Si sa section **Anatomie du projet**
    est vide, propose 2 ou 3 écrans du repo qui partagent un squelette (`AskUserQuestion` : « lesquels
    sont les bons modèles ? »), lis-les, et remplis la section avec les vrais widgets et tokens. Ivan,
    Romain, Quentin et Pauline s'y alignent.
-4. **Brick** — compare `.claude/rules/create_feature_rules.md` au template global (`diff`). S'ils
+4. **Brick** — compare `.claude/rules/create_feature_rules.md` et `.claude/pipeline/create_feature_templates.md`
+   (à défaut, les modèles restés dans le premier) aux templates globaux (`diff`). S'ils
    divergent sur la structure ou les templates de fichiers (pas seulement le texte d'intro) :
    dérive un brick projet dans `./bricks/feature/` à partir du brick global, en appliquant les
    différences (dossiers, nommage, imports), et mets `brick = project` dans la config. Sinon

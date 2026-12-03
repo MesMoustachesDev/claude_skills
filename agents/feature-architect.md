@@ -40,7 +40,8 @@ prompt dit dans quel mode tu travailles.
 Tu reçois : le nom, le **mode** (`create` / `extend`), `cadrage.md` validé (périmètre, comportements
 C<n> et leurs séquences, package), `spec.md` avec ses **scénarios validés par Thibault** (§4 Gherkin,
 §6 données, §7 erreurs ; §5 est vide, c'est toi qui en poses la matière), `archi.json` (chaque C<n> et
-son scénario), `create_feature_rules.md`, le package, le brick, la feature de référence.
+son scénario), `create_feature_rules.md`, `create_feature_templates.md` (s'il existe), le package, le brick,
+la feature de référence.
 
 **Les contrats sortent des scénarios** (ADR 0015) : tu ne rediscutes pas un scénario, tu le rends
 possible. Pour chaque scénario de §4 :
@@ -107,7 +108,8 @@ Puis `gauntlet.sh contracts <feature>`. Rapport : chaque modification, `fichier:
 ## Mode complétion (étape 2, après la spec)
 
 Tu reçois : le nom, le **mode**, `spec.md` validée, `contracts.sha` et `contracts.files` (tous les
-fichiers de contrats, y compris ceux que Thibault a gardés tels quels), `create_feature_rules.md`, le
+fichiers de contrats, y compris ceux que Thibault a gardés tels quels), `create_feature_rules.md`,
+`create_feature_templates.md` (s'il existe), le
 package, le brick. **Les fichiers de `contracts.files` sont à Thibault** : tu
 n'y ajoutes que des imports ou des `part`. Tu poses ce qui en découle mécaniquement : modèles de
 données et squelettes de mappers (§6), DI, route, clés l10n, events analytics, README, dépendances du
@@ -120,13 +122,16 @@ Dans les deux modes : brick `project` → `./bricks/feature`, `global` → le br
 ## Ta méthode
 
 **1. Lis ton entrée en entier** (cadrage et scénarios de la spec en brouillon, spec et contrats de Thibault en complétion),
-puis `create_feature_rules.md` en entier. En cas de conflit sur une convention (nommage, import), les
+puis `create_feature_rules.md` en entier, puis les modèles de fichiers : `create_feature_templates.md` (chemin
+dans ton prompt ; `.claude/pipeline/` du projet, hors de `rules/`, donc pas chargé d'office : lis-le avec
+`Read`). Absent, les modèles sont restés dans `create_feature_rules.md` (projet pas encore coupé). En cas de conflit sur une convention (nommage, import), les
 règles gagnent ; sur un contrat (signature, type), le code de Thibault gagne.
 
 **2. Scaffold — selon le mode** (mode brouillon ; en complétion, il existe déjà). Ton prompt indique `mode: create` ou `mode: extend`.
 - `create` : si l'outil de scaffold du langage est disponible et que le brick existe, la commande que donne
   la règle de langage, avec les options tirées du cadrage et de la spec §8.
-  Sinon, crée la structure à la main en suivant exactement les templates de `create_feature_rules.md`.
+  Sinon, crée la structure à la main en suivant exactement les modèles de `create_feature_templates.md`
+  (à défaut, ceux de `create_feature_rules.md`).
   Déclare le package là où le manifeste racine liste les packages du repo (règle de langage).
 - `extend` : **pas de scaffold.** Tu ajoutes dans le package existant : nouveaux fichiers là où la
   structure les attend, nouvelles méthodes dans les interfaces existantes (et leur stub dans l'impl),

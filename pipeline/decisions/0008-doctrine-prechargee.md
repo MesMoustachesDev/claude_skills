@@ -3,12 +3,14 @@
 Statut : acceptée (2026-11-05), remplace 0006 ; amendée le 2026-11-06 par 0011 (doctrine d'un langage) ; amendée le
 2026-11-19 (config des scripts hors de `.claude/rules/`, règles d'écran sous `paths:`) ; amendée le 2026-11-20
 (le banc précharge les skills comme pour un sous-agent ; doctrine commune des agents qui écrivent, moitiés en
-« noyau + delta »)
+« noyau + delta ») ; amendée le 2026-12-03 (modèles de fichiers de `create_feature_rules.md` hors de `rules/`)
 Où elle vit : le champ `skills:` des fichiers d'agent · `skills/doctrine-*` (liens vers les fichiers de
 `pipeline/` et des templates) · `.claude/rules/` des projets · `scripts/gauntlet/doctor.sh` et
 `steps/00_preconditions.md` (règle projet absente) · `pipeline/bench/skills.py` (le banc) · `.claude/pipeline/` des projets et ses lecteurs (`stack.sh`,
 `gauntlet/lib.sh`, `pr_gauntlet.sh`, `review.py`, `pipeline.py`…, `commands/deploy_app.md`, `create_mr.md`) ·
-frontmatter `paths:` de `stacks/*/templates/create_screen_rules.md`
+frontmatter `paths:` de `stacks/*/templates/create_screen_rules.md` · `stacks/*/templates/create_feature_templates.md`,
+`.claude/pipeline/create_feature_templates.md` des projets et ses lecteurs (`pipeline.py`, Arthur, `/create_feature`,
+`/feature init` étapes 3 et 4)
 
 ## Contexte
 
@@ -54,6 +56,7 @@ fichiers de `.claude/rules/` du projet, chargés d'office.
     chaque projet les ajuste à son arbre.
   - Rien d'autre ne bouge : `pr_rules.md`, `create_feature_rules.md`, `build_rules.md`, `roles.md` restent
     chargés d'office ; l'absence de règles projet dans un `/fix` en worktree est une autre question.
+    (`create_feature_rules.md` : coupé en deux le 2026-12-03, voir plus bas.)
 
 - **Amendement du 2026-11-20 (décision de Thibault) : le banc reçoit ce que reçoit l'agent.** `claude -p --agent`,
   par lequel le banc lançait l'agent, ne précharge pas `skills:` : absent des 17 passes `green` du 2026-11-19,
@@ -90,6 +93,27 @@ fichiers de `.claude/rules/` du projet, chargés d'office.
     code) et « Le dev, c'est Thibault » (même raison ; il passe dans le noyau pour Ivan et Théo, que leurs
     moitiés lisaient chez l'agent complet).
 
+- **Amendement du 2026-12-03 (décision de Thibault, « couper en deux ») : les modèles de fichiers de
+  `create_feature_rules.md` sortent de `rules/`.** Dans un projet, ce fichier pesait 27 Ko (821 lignes), dont
+  environ les trois quarts de code à recopier à la création d'un package (« Templates de fichiers », DAO,
+  squelettes de tests, « Post-génération »), chargés dans chaque session et chaque agent du projet. Seuls
+  Arthur et `/create_feature` s'en servent, et ils lisent déjà le fichier par leur prompt.
+  - Écarté : sortir le fichier entier. Théo et ses moitiés, Hugo, le test-planner et Quentin n'ont les
+    conventions du projet (couches, type résultat, l10n, imports) que par le chargement d'office ; leur prompt
+    ne cite pas le fichier. Les leur rendre par « lis X » irait contre la règle ci-dessus et contre la mesure de
+    l'ADR 0006 (lectures sautées). Écarté aussi : un skill de projet préchargé par `skills:`, non vérifié (un
+    agent global qui vise un skill propre à un projet ; le banc refuse un skill sans fichier).
+  - `.claude/rules/create_feature_rules.md` garde ce que tout agent qui écrit ou relit doit avoir en tête :
+    contexte technique, structure du package, questions à poser, conventions, gestion d'erreur, emplacement,
+    conventions tranchées, leçons des runs. Il renvoie en une ligne vers les modèles.
+  - `.claude/pipeline/create_feature_templates.md` reçoit les modèles de fichiers. Même dossier que la config,
+    pour la même raison (Claude Code ne le charge pas). Gabarit : `stacks/<langage>/templates/create_feature_templates.md`.
+    En cas d'écart entre un modèle et une règle, la règle l'emporte.
+  - Lecteurs : `pipeline.py` donne le chemin à Arthur (brouillon et complétion) quand le fichier existe ;
+    Arthur et `/create_feature` le lisent avec `Read`, et à défaut prennent les modèles restés dans
+    `create_feature_rules.md` (projet pas encore coupé : il marche comme avant). `/feature init` (étape 3)
+    propose la coupe à un projet dont les règles contiennent encore leurs modèles, sur une branche du projet.
+
 ## Conséquences
 
 - L'agent a ses règles en entier dès son premier tour, relances comprises, sans dépendre de lui.
@@ -101,6 +125,11 @@ fichiers de `.claude/rules/` du projet, chargés d'office.
 
 - (2026-11-20) Un avant / après du banc sur un skill ou une doctrine mesure le texte que l'agent reçoit. Les
   passes d'avant cette date ne se comparent pas à celles d'après : leur agent n'avait pas ses skills.
+
+- (2026-12-03) Le contexte de départ de chaque session et de chaque agent d'un projet coupé perd ses modèles de
+  fichiers (environ 20 Ko dans le projet mesuré, soit de l'ordre de 5 k tokens). Le gain reste à mesurer sur un
+  vrai `/feature` après la coupe. Un agent autre qu'Arthur qui aurait besoin d'un modèle (un `/fix` qui crée un
+  package) ne l'a plus d'office : il le lit dans `.claude/pipeline/`.
 
 ## Hors champ
 

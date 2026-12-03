@@ -96,6 +96,12 @@ expect_rc 0 "advance spec après le gate"
 OUT="$(jq -r .stages.spec.status "$PIPE")"; expect_out PASSED "stages.spec = PASSED"
 p next x --json; OUT="$(jq -r .key <<<"$OUT")"; expect_out contracts_draft "la suite : le brouillon de contrats"
 
+echo "modèles de fichiers hors de rules/ (ADR 0008, 2026-12-03) : Arthur reçoit leur chemin"
+mkdir -p "$R/.claude/pipeline"; echo "# modèles" > "$R/.claude/pipeline/create_feature_templates.md"
+p next x --json; OUT="$(jq -r .launch[0].prompt <<<"$OUT")"
+expect_out "create_feature_templates.md : " "le prompt d'Arthur cite les modèles de .claude/pipeline/"
+expect_out "create_feature_rules.md : " "et toujours les règles"
+
 echo "relecteur neuf à chaque passe (ADR 0022) : la revue d'avant dans le prompt, dès la deuxième passe"
 UPTO_CLEAN="$UPTO_GREEN,$(ok clean),$(ok dedup_clean)"
 echo '{"critical":[],"suggestions":[],"missing_tests":[]}' > "$D/review.json"

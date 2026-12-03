@@ -116,9 +116,9 @@ pose du cron et de la veille hors session : `00_preconditions.md`, « Watchdog �
 | App jouée par la QA | `pipeline.sh qa-app <nom> android --build … --apk … [--app-id] [--app-dir] [--avd] [--flows]` (`qa_app` : package hors de l'app de la config) |
 | Rapport pour le dev | `~/.claude/scripts/gauntlet.sh report <nom> <étape>` → `.claude/features/<nom>/report.html` |
 | Langage du package | `bash ~/.claude/scripts/stack.sh detect <chemin>` ; doctrine : `~/.claude/rules/stacks/<langage>*.md`, chargée au premier fichier du langage lu |
-| Gabarits du langage | `$(bash ~/.claude/scripts/stack.sh dir <package>)/templates/` : `feature_pipeline.md`, `create_feature_rules.md`, `feature_spec_template.md`… |
+| Gabarits du langage | `$(bash ~/.claude/scripts/stack.sh dir <package>)/templates/` : `feature_pipeline.md`, `create_feature_rules.md`, `create_feature_templates.md`, `feature_spec_template.md`… |
 | Config projet | `.claude/pipeline/feature_pipeline.md`, à défaut l'ancien `.claude/rules/feature_pipeline.md` (gabarit : `feature_pipeline.md` du langage ; hors de `rules/`, ADR 0008) |
-| Règles de code | `.claude/rules/create_feature_rules.md` (gabarit : `create_feature_rules.md` du langage) |
+| Règles de code | `.claude/rules/create_feature_rules.md` (gabarit : `create_feature_rules.md` du langage) ; modèles de fichiers d'un nouveau package : `.claude/pipeline/create_feature_templates.md`, lus par Arthur seul (hors de `rules/`, ADR 0008) |
 | Template de spec | `feature_spec_template.md` du langage |
 | Brick global | celui du langage (règle de langage) |
 | État | `.claude/features/<nom>/pipeline.json` |
