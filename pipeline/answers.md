@@ -55,6 +55,7 @@ dans `feature.md` et `fix.md`). Une règle qu'il contredit plus tard est corrig�
 - Quand aucune fonction de l'app ne permet de préparer les données d'un scénario, la QA les prépare elle-même par la base locale de l'app debug (run-as, SQL) au lieu de déclarer le scénario « non préparable ». (2026-11-11, « Règle », « t'as accès à la bdd room »)
 - Une feature sans écran se prouve sur appareil par les journaux natifs (et le tableau de bord du service tiers) ; le gate qa Maestro s'accepte alors avec cette preuve. (2026-11-20, « Valider + accepter QA », feature d'attribution d'un SDK)
 - Quand un composant du design system ne permet pas de poser un identifiant de test (Semantics(identifier:)) sur un élément interactif, ajoute le paramètre dans le design system plutôt que de viser le texte dans Maestro. (2026-11-23, « Règle », feature d'en-têtes de traçage)
+- Toute étape device d'un run (exploration, install, test manuel proposé à Thibault) vise le seul simulateur du run, celui du gate qa ; n'en crée jamais un autre à côté, et n'installe rien sur un clone dont le conteneur d'app pointe vers le modèle. (2026-12-03, « Si on t'assigne un simulateur, c'est pour utiliser ce simulateur et que tu n'ailles pas flinguer les autres »)
 
 ## Code et conventions
 
