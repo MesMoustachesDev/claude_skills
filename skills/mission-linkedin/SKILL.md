@@ -54,7 +54,7 @@ Tu fais tout sans attendre ma réponse : je n'ai qu'une seule réponse à donner
    - **ma version** d'un des textes, sans go : mets-la dans la fiche telle quelle, passe-la au vérificateur et signale ses ERREUR sans la réécrire, puis attends le go.
    - **une remarque** sur un texte (« c'est quoi ce … ») : réécris, vérifie, mets à jour la fiche, remontre les deux textes et attends le go.
    - **non** (ou « skip », « passe ») : fiche en « Ignorée », avec « Ignorée par Thibault » (et ma raison si je la donne) au début de `Résumé`. Rien d'autre.
-   - **relaie** : réécris en mode relayer (section plus bas), mets à jour la fiche, remontre et attends le go.
+   - **relaie** : mission de ma techno, applique « Apport d'affaires sur ma techno » ; sinon, réécris en mode relayer (sections plus bas). Mets à jour la fiche, remontre et attends le go.
    - Pas de réponse : la fiche reste en « Brouillon prêt ». Rien ne part.
 
 ### Outils interdits en passe 1
@@ -78,12 +78,21 @@ Ne commence que sur un message de moi qui contient « go ». Le message et la re
   - Leads CTO : la fiche de l'étape 4 de la passe 1, ou une nouvelle (`Name` = `posterName`, `Entreprise`, `LinkedIn URL` = `posterProfile`, `Source` = FreelanceMention). Dans les deux cas : `Besoin détecté` = « mobile : <titre de la mission> », `Dernier contact` = aujourd'hui, `Prochaine action` = aujourd'hui + 3 jours, `Action` = « relance auto partie à J+2 : voir si réponse », `Statut` = « En discussion » si une conversation existait, sinon « À contacter ». Relie la fiche à la mission.
 - Rends en 3 lignes : canal utilisé, ce qui est programmé, les deux fiches.
 
-## Mode relayer (apport d'affaire)
+## Apport d'affaires sur ma techno (« relaie » sur une mission mobile)
 
-La mission n'est pas pour moi (iOS natif, backend, web, data, design...), mais quelqu'un a un vrai besoin : je ne postule pas, je propose de faire circuler le besoin dans mon réseau de freelances. Le but est la relation avec la personne qui recrute, et à terme une mise en relation que je fais moi-même, à la main.
+Ma méthode d'apport d'affaires est dans `apport-affaires.md`, à côté de ce fichier : relis-le dès que je dis « relaie » ou que je parle d'apport d'affaires. Sur une mission de **ma techno** (Flutter, Android, Wear OS), « relaie » ne veut pas dire « je ne postule pas » :
+- Le message est une candidature normale (étape 5 de la passe 1) dont le seul but est une **visio de 30 min**. Il finit par deux créneaux proposés à la main, pas de lien.
+- Les créneaux viennent de moi : demande-les en tête du rendu, ne les invente jamais. Écris-les en jours absolus (« vendredi 15h ou 17h »), jamais « demain » : un message de séquence part quand l'invitation est acceptée. Vérifie le jour de la semaine (`date -d`) avant d'écrire un jour, et qu'il tombe avant une date limite du post.
+- **Rien par écrit** sur le réseau, la mise en relation, la commission, ni « je ne suis pas dispo » / « déjà staffé ». Le twist se fait à l'oral, pendant le call, par moi.
+- Ajoute dans le corps de la fiche Missions une « Prépa call » : les six infos de l'étape 2 (stack, jours par semaine, remote, TJM, durée, démarrage), connues ou à demander, et le twist qui colle (en disant s'il est vrai pour moi).
+- La relance (J+2) suit la même règle : une question précise sur la mission, puis la visio, sans réseau ni commission.
+
+## Mode relayer (mission hors de ma techno)
+
+La mission n'est pas pour moi (iOS natif, backend, web, data, design...), mais quelqu'un a un vrai besoin : je ne postule pas, je propose de faire circuler le besoin dans mon réseau de freelances. Le but est la relation avec la personne qui recrute, et à terme une mise en relation que je fais moi-même, à la main. Ma méthode (`apport-affaires.md`) dit de ne faire de l'apport d'affaires que sur sa techno au début : signale-le en une ligne dans le rendu.
 
 **Quand l'utiliser**
-- Je l'ai demandé dans la session (« relaie », « mode relayer »).
+- Je l'ai demandé dans la session (« relaie », « mode relayer ») pour une mission hors de ma techno.
 - Ou le post montre une mission hors de mon périmètre publiée par un **client direct** (fondateur, CTO, lead tech, la boîte qui recrute pour elle-même) : tu rédiges directement dans ce mode en passe 1.
 - Jamais pour un recruteur, une ESN, un cabinet ou un jobboard : relayer leur annonce ne m'apporte rien. Dis-le simplement si je le demande quand même, puis fais ce que je dis.
 
