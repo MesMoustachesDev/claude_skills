@@ -1,6 +1,6 @@
 # 0018 — Serena donne les références exactes aux agents qui explorent et relisent, en lecture seule
 
-Statut : acceptée (2026-11-19), amendée le 2026-11-19 (écriture, plus bas)
+Statut : acceptée (2026-11-19), amendée le 2026-11-19 (écriture) et le 2026-12-03 (Kotlin), plus bas
 Où elle vit : `scripts/serena.sh` (prepare, serve, which) · `serena/contexts/pipeline-lecture.yml` ·
 `scripts/gauntlet/serena_guard.sh` et les hooks `pipeline-restrict-writes.sh`, `fix-restrict-writes.sh`,
 `review-restrict-writes.sh` · `mcpServers` du frontmatter de fix-reproducer, feature-specifier,
@@ -79,7 +79,8 @@ L'essai a aussi trouvé des pièges, qui fondent la plupart des choix ci-dessous
 
 ## Hors champ
 
-- Kotlin : son serveur de langage ne rend que les références du fichier même. Serena n'est pas proposé.
+- ~~Kotlin : son serveur de langage ne rend que les références du fichier même. Serena n'est pas proposé.~~
+  Remplacé par l'amendement du 2026-12-03.
 - L'écriture par Serena : voir l'amendement ci-dessous.
 - L'installation de Serena (`uv tool install -p 3.13 serena-agent`) reste une décision de Thibault par
   machine ; sans elle, rien ne change.
@@ -111,3 +112,39 @@ de supprimer une classe inutilisée qui a un constructeur (le sien compte comme 
   contexte de lecture n'avait pas été versionné ; `test_serena.sh` vérifie maintenant que les deux contextes
   sont suivis par git.
 - À mesurer sur le banc de rejeu : tours et tokens par étape (implementer, cleaner), avant et après.
+
+## Amendement du 2026-12-03 : Kotlin
+
+Un essai sur un projet Kotlin Multiplatform (41 modules Gradle, ≈ 120 000 lignes, `expect`/`actual`,
+`kotlin-lsp 263.6379.0` téléchargé par Serena 2.1.0) contredit la ligne « Hors champ » d'origine : sur 5
+symboles réels (un `expect fun`, une `fun interface` de `commonMain` instanciée côté Android et côté iOS, un
+use case utilisé par trois modules, deux méthodes homonymes), **0 référence manquée, 0 fausse** (40 lignes sur
+40, puis 18 sur 18 après des commits), là où grep ramenait jusqu'à 16 fausses lignes sur 18. Coût : ≈ 10 s au
+premier appel, pic de 1,0 à 1,55 Go (JVM `-Xmx2G`), sans IDE. Écriture : `replace_symbol_body` et les deux
+insertions marchent ; même défaut que Dart, indentation perdue après une méthode. Note d'essai :
+`plans/serena-kotlin-essai.md` (ignorée par git).
+
+Le piège qui fonde la décision : le LSP Kotlin essaie ses importeurs dans l'ordre JSON (`workspace.json`),
+Gradle, JPS, puis « léger » (l'arbre des sources, sans bibliothèques). Seul le léger donne ces résultats.
+Quand l'import Gradle réussit (racine Gradle servie, `.env` et `local.properties` présents), il rattache les
+fichiers aux mauvais modules (source sets KMP non compris) : **0 référence**, sans erreur visible. L'ordre est
+figé dans le serveur (aucune option). L'importeur Gradle ne regarde que la racine du dossier servi.
+
+- `serena.sh prepare` sert Kotlin quand le worktree a un `settings.gradle(.kts)` à sa racine ou un niveau
+  dessous, et **aucun** `build.gradle(.kts)`, `settings.gradle(.kts)` ni `workspace.json` à sa racine ;
+  sinon Kotlin est `absent`, avec la raison. Le projet Serena reste la racine du worktree (ce que les hooks
+  supposent pour `relative_path`) : avec le projet KMP dans `kmp/`, le LSP tombe en import léger même avec
+  `.env` présent (vérifié). Un projet Android ou KMP dont le build Gradle est à la racine n'a pas Serena.
+- Dart et Kotlin se cumulent : un worktree où les deux sont prêts a `language_servers: [dart, kotlin]`, deux
+  serveurs de langage par agent (≈ 2,5 Go). La ligne `ok` liste les langages servis.
+- Mêmes outils, même liste fermée, mêmes hooks. Mais pour Kotlin, `get_diagnostics_for_file` est faux
+  (bibliothèques non résolues) et `find_implementations` n'existe pas (le serveur ne répond pas à
+  `textDocument/implementation`) : la consigne (`pipeline/serena.md`) le dit ; pas de liste par langage,
+  qui ne tiendrait pas pour un worktree où les deux langages sont servis.
+- Fichiers générés refusés aux outils d'écriture : sans contexte du gauntlet, `serena_generated` réunit les
+  `generated.exclude` des stacks Flutter et Android (`**/build/**`, Hilt…).
+- Pas de contrôle de santé au démarrage (un appel de références sur un symbole connu) : la cause est
+  structurelle et le lanceur l'écarte ; à ajouter si un refus « 0 référence » réapparaît.
+- Écarté : le plugin JetBrains de Serena (payant, essai de 7 jours ; il faut un IDE graphique ouvert sur
+  chaque worktree, ≈ 4 min de sync Gradle pour un worktree neuf alors que Serena n'attend l'IDE que 60 s,
+  une licence à activer à la main) : inutilisable sans surveillance pour le pipeline et le banc de rejeu.

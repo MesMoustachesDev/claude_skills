@@ -39,13 +39,16 @@ in_serena_dir() { case "$1" in */.serena|*/.serena/*) return 0 ;; esac; return 1
 
 # serena_generated <chemin> — vrai pour un fichier généré (*.g.dart, *.freezed.dart, l10n générée…) : Serena
 # y écrit sans broncher (essai du 2026-11-19), la prochaine génération l'écraserait. Motifs : ceux du contexte
-# du gauntlet ($GENERATED_ERE, stack et config du projet) s'il est chargé, sinon generated.exclude de la
-# stack Flutter (Serena ne sert que Dart).
-SERENA_STACK_INI="${SERENA_STACK_INI:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/stacks/flutter/stack.ini}"
+# du gauntlet ($GENERATED_ERE, stack et config du projet) s'il est chargé, sinon generated.exclude des
+# stacks des langages que Serena sert, réunis : Flutter pour Dart, Android pour Kotlin (liste séparée par
+# des espaces dans SERENA_STACK_INI).
+_serena_stacks="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/stacks"
+SERENA_STACK_INI="${SERENA_STACK_INI:-$_serena_stacks/flutter/stack.ini $_serena_stacks/android/stack.ini}"
 serena_generated() {
-  local ere="${GENERATED_ERE:-}" alts
+  local ere="${GENERATED_ERE:-}" alts ini
   if [ -z "$ere" ]; then
-    alts="$(grep -E '^[[:space:]]*generated\.exclude[[:space:]]*=' "$SERENA_STACK_INI" 2>/dev/null | head -1 \
+    alts="$(for ini in $SERENA_STACK_INI; do
+        grep -E '^[[:space:]]*generated\.exclude[[:space:]]*=' "$ini" 2>/dev/null | head -1; done \
       | sed 's/^[^=]*=//' | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' \
       | sed -e 's#^\*\*/##' -e 's/[].[^$+(){}|\\]/\\&/g' -e 's/\*\*/*/g' -e 's/\*/.*/g' -e 's#?#[^/]#g' | paste -sd '|' -)"
     [ -n "$alts" ] && ere="(^|/)($alts)$"
