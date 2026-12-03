@@ -25,9 +25,13 @@ Création comme reprise, une fois par session, avant l'étape que donne `steps.p
     signature. Sans eux, un module Android ne builde pas et le gate red échoue sur l'environnement (cas
     réel, 2026-11-06), et les hooks interdisent à Bastien de les écrire. Pas de question : dis les fichiers
     copiés avec le bloc « ce que tu tranches sans lui ».
-  - Les dépendances ne sont pas versionnées : Bastien les installe dans le package du bug
-    (`npm ci` s'il y a un lockfile, sinon la commande d'installation du langage) — jamais `npm install`
-    d'un paquet, jamais de bump.
+  - Les dépendances ne sont pas versionnées. **Celles d'une app Dart, toi, avant Serena** (création
+    comme reprise) : si le worktree a un `.fvmrc` (à la racine, ou dans `app_dir` de la config), lance
+    la commande que donne `bash ~/.claude/scripts/stack.sh get prepare_cmd <app>` dans l'app (Flutter :
+    `fvm flutter pub get`). Sans `package_config.json`, le serveur Serena de Bastien démarre `absent` et
+    Bastien cherche les usages par grep. Les autres dépendances, Bastien les installe dans le package du
+    bug (`npm ci` s'il y a un lockfile, sinon la commande d'installation du langage) — jamais
+    `npm install` d'un paquet, jamais de bump.
   - **Carte graphify** : `bash ~/.claude/scripts/graphify.sh prepare <worktree>` (contrat :
     `~/.claude/pipeline/graphify.md`). Lis la dernière ligne de stdout et garde-la : le mot après
     `graphify: ` (`ok`, `stale`, `absent`, `échec`) se passe tel quel à `fix.py init --graphify` ci-dessous

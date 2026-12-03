@@ -148,3 +148,12 @@ figé dans le serveur (aucune option). L'importeur Gradle ne regarde que la raci
 - Écarté : le plugin JetBrains de Serena (payant, essai de 7 jours ; il faut un IDE graphique ouvert sur
   chaque worktree, ≈ 4 min de sync Gradle pour un worktree neuf alors que Serena n'attend l'IDE que 60 s,
   une licence à activer à la main) : inutilisable sans surveillance pour le pipeline et le banc de rejeu.
+
+### Correction du 2026-12-03 : Serena après les dépendances
+
+Les transcripts depuis le 2026-11-19 montrent `serena: absent package_config.json absent` dans une
+trentaine de sessions et un seul sous-agent qui a appelé Serena. À l'étape 0 de /fix, le `pub get` était
+laissé à Bastien, dont le serveur Serena démarre avant qu'il le lance : il n'avait jamais Serena. L'étape 0
+de /fix lance maintenant la commande d'installation de l'app Dart (`prepare_cmd`) avant `serena.sh
+prepare` ; celle de /feature place `prepare` après les dépendances (elles y étaient déjà installées avant
+le premier agent, et `serve` refait `prepare` : c'est l'ordre du texte qui est corrigé).

@@ -29,10 +29,6 @@
     écris-la par `pipeline.sh set <nom> graphify_graph '"<chemin>"'` (à la création, ou en remplacement à la
     reprise ; `null` hors `ok`) : tu la passes à Sophie et à Arthur, qui s'en servent dès le cadrage, et à tout
     agent relancé plus tard ; 9a le mettra à jour.
-  - **Serena** : `bash ~/.claude/scripts/serena.sh prepare <worktree>` (contrat :
-    `~/.claude/pipeline/serena.md`), après la carte et à chaque reprise. Lis la dernière ligne de stdout :
-    `absent` → ne parle pas de Serena et continue ; `échec` → note la ligne et continue sans ; `ok` → rien à
-    passer : Sophie, Arthur, Denis et Romain le trouvent seuls.
   - **Fichiers non versionnés** (création comme reprise), avant l'installation des dépendances :
     `bash ~/.claude/scripts/worktree_untracked.sh <worktree>`. Il copie depuis le checkout principal
     (le premier de `git worktree list`) les fichiers gitignorés que le build et les tests lisent et qui
@@ -46,6 +42,11 @@
   - Dépendances non versionnées : la commande d'installation du langage du package (`stack.sh detect`
     le dit ; lire son manifeste charge la règle de langage, qui donne la commande) à la racine du
     worktree avant le doctor ; les fichiers générés non commités se régénèrent au gate de génération de code.
+  - **Serena** : `bash ~/.claude/scripts/serena.sh prepare <worktree>` (contrat :
+    `~/.claude/pipeline/serena.md`), **après les dépendances** (Dart : sans `package_config.json`, Serena
+    est `absent`) et à chaque reprise. Lis la dernière ligne de stdout :
+    `absent` → ne parle pas de Serena et continue ; `échec` → note la ligne et continue sans ; `ok` → rien à
+    passer : Sophie, Arthur, Denis et Romain le trouvent seuls.
   - `.gitignore` : `.claude/worktrees/` s'il n'y est pas.
 - `gauntlet.sh doctor` rouge → exécute `/feature init` d'abord.
 - **Règles du projet absentes** : chaque ligne `RÈGLE ABSENTE : <fichier>` du doctor est une question à
