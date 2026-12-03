@@ -69,7 +69,7 @@ check() {
       is_test_path "$rel" && return 0
       is_manifest_path "$rel" && return 0
       debug_only && return 0
-      hook_deny "reproducer : tu n'écris que des tests, $fix_rel/, et les manifestes ($(manifest_label)) pour brancher un runner. Dans le code source, seulement des lignes de log contenant $DEBUG_MARKER (une ligne par log, via Edit ; leur retrait aussi). La correction est le travail de l'implementer. Refusé : $rel"
+      hook_deny "reproducer : tu n'écris que des tests, $fix_rel/, et les manifestes ($(manifest_label)) pour brancher un runner. Dans le code source, seulement des lignes de log contenant $DEBUG_MARKER (une ligne par log, via Edit ; leur retrait aussi). La correction est le travail de l'implementer. Write et Edit suivent la même zone : si c'est un test que le projet range ailleurs, déclare son motif dans $fix_rel/repro.json → test_paths, puis écris-le. Refusé : $rel"
       ;;
     fix-implementer)
       is_probe_path "$rel" && return 0

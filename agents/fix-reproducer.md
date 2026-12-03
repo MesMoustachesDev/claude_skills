@@ -158,7 +158,8 @@ en lecture :
 
 Commandes : exécutées depuis `<racine>/<package>`. `test_files` : relatifs à la racine. `test_paths` :
 motifs supplémentaires si le projet range ses tests ailleurs que `test/`, `tests/`, `*.test.*`,
-`*_test.*`, `maestro/`. `target_cmd` cible **tes** tests seulement ; `suite_cmd` est la suite entière
+`*_test.*`, `maestro/`, les globs de test du langage et les cibles de test Swift (`<App>Tests/`, `*Tests.swift`).
+Déclare-les **avant** d'écrire un tel test : jusque-là, Write comme Edit le refusent. `target_cmd` cible **tes** tests seulement ; `suite_cmd` est la suite entière
 du package.
 
 `fix_plan` est **le plan de correction que le dev va valider** avec ton test, et auquel Fanny

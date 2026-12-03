@@ -58,8 +58,10 @@ fix_stack_load() {
 
 # Chemins de test, relatifs à la racine. `*` traverse les `/` (motifs case).
 # Génériques, puis ceux du langage (stack.ini → test_globs) ; repro.json → test_paths complète la liste si le
-# projet a une convention à lui.
-FIX_TEST_GLOBS_DEFAULT='test/* */test/* tests/* */tests/* */__tests__/* integration_test/* */integration_test/* maestro/* */maestro/* *.test.* *.spec.* *_test.* *.feature'
+# projet a une convention à lui. Les tests Swift (XCTest) n'ont pas de pile à eux : une cible de test Xcode
+# `<App>Tests/` ou `<App>UITests/` (un test Swift d'un projet KMP, sous la pile android), `*Tests.swift`, et le
+# `Tests/` d'un paquet SwiftPM sont des tests sans attendre repro.json → test_paths.
+FIX_TEST_GLOBS_DEFAULT='test/* */test/* tests/* */tests/* */__tests__/* integration_test/* */integration_test/* maestro/* */maestro/* *.test.* *.spec.* *_test.* *.feature Tests/* */Tests/* *Tests/*.swift *Tests.swift'
 
 is_test_path() { # is_test_path <chemin relatif>
   local p="$1" g extra=""

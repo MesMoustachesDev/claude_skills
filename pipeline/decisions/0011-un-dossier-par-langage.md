@@ -1,7 +1,8 @@
 # 0011 — Ce qui est propre à un langage vit dans son dossier, et ne se charge que pour ce langage
 
 Statut : acceptée (2026-11-06), amendée le 2026-11-06 (check non applicable ; outil absent du projet, rapport et evidence),
-amendée le 2026-11-24 (Android : mise fournit le JDK, gabarit `mise.toml` à l'init)
+amendée le 2026-11-24 (Android : mise fournit le JDK, gabarit `mise.toml` à l'init),
+amendée le 2026-12-03 (/fix : les tests Swift reconnus sans pile Swift)
 Où elle vit : `scripts/stack.sh` (détection, valeurs) · `stacks/<langage>/` (`stack.ini`, `checks.sh`,
 `templates/`) · `rules/stacks/<langage>*.md` (doctrine, frontmatter `paths:`) · `stacks/README.md` ·
 `scripts/gauntlet/tests/test_stack.sh`
@@ -52,6 +53,14 @@ des projets qui ne l'utilisent pas.
   dont les tâches appartiennent au projet. `/feature init` propose le gabarit `stacks/android/templates/mise.toml`
   quand le projet n'en a pas (choix de Thibault : intégrer mise **et** le poser à l'init). `mise = off` dans la
   config du projet le désactive ; `mise.toml` sans mise installé : Gradle tourne sans, le doctor échoue.
+
+- **Les tests Swift dans /fix** (amendement du 2026-12-03) : un test Swift d'un projet KMP vit sous la pile
+  android, dont les globs ne connaissent que Kotlin ; il n'était un test qu'une fois déclaré dans `repro.json →
+  test_paths`. Le reproducer qui l'écrivait avant `repro.json` voyait son Write refusé, puis le même fichier passer
+  par Edit après coup (deux runs, learn `write_refused_then_other_tool`) : Write et Edit suivent la même zone, seul
+  l'ordre changeait. Sans pile Swift, les conventions XCTest (`<App>Tests/*.swift`, `*Tests.swift`, `Tests/` de
+  SwiftPM) rejoignent les globs génériques de `scripts/fix/lib.sh` ; le refus du reproducer dit de déclarer un
+  autre motif dans `test_paths` avant d'écrire. Test : `scripts/gauntlet/tests/test_hook_fix_swift_tests.sh`.
 
 ## Conséquences
 
