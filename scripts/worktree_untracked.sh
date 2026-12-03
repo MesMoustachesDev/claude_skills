@@ -8,11 +8,14 @@
 # Checkout principal : le premier de `git worktree list`. Fichiers candidats : les fichiers ignorés du
 # checkout principal (git ls-files --others --ignored) qui correspondent à worktree.copy_untracked
 # (feature_pipeline.md du checkout principal, globs git séparés par des virgules ; défaut ci-dessous).
+# .mcp.json (racine et sous-dossiers) s'ajoute toujours à la liste, sauf « none » : les MCP d'un projet
+# (maestro…) y sont souvent gardés hors git, et sans lui le worktree perd ses serveurs.
 # Seul ce qui manque dans le worktree est copié : un fichier déjà là n'est jamais écrasé.
 # Jamais copiés, même s'ils correspondent : keystores et secrets de signature (SIGNING_DENY).
 # Sortie : une ligne par fichier (copié | à copier | refusé), puis « résumé : … ». Exit 2 sur erreur d'usage.
 set -u
 DEFAULT='**/.env, **/.env.*, **/*.env, **/.ci.env, **/local.properties, **/google-services.json, **/GoogleService-Info.plist, **/firebase_options*.dart, **/firebase_app_id_file.json, **/.fvmrc'
+ALWAYS='.mcp.json, **/.mcp.json'
 SIGNING_DENY='*.jks *.keystore key.properties *.p8 *.p12 *.pem *.cer *.der *.mobileprovision *.provisionprofile AuthKey*'
 
 # copy_list <checkout> — worktree.copy_untracked de sa config, sinon le défaut
@@ -21,7 +24,9 @@ copy_list() {
   [ -f "$cfg" ] || cfg="$1/.claude/rules/feature_pipeline.md"   # ancien emplacement, projet pas encore migré (ADR 0008)
   l="$( [ -f "$cfg" ] && awk '/^```ini/{f=1;next} /^```/{f=0} f' "$cfg" | grep -E '^[[:space:]]*worktree\.copy_untracked[[:space:]]*=' \
     | head -1 | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//')"
-  printf '%s' "${l:-$DEFAULT}"
+  l="${l:-$DEFAULT}"
+  [ "$l" = none ] && { printf none; return; }
+  printf '%s, %s' "$l" "$ALWAYS"
 }
 if [ "${1:-}" = --patterns ]; then
   [ -d "${2:-}" ] || { echo "usage : worktree_untracked.sh --patterns <checkout>" >&2; exit 2; }
