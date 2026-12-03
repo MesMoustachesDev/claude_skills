@@ -990,8 +990,9 @@ test('une permission accordée remet la session au travail dès que l’outil d�
   // La première évaluation demande ; celle que l'appel refait trouve la permission accordée.
   let checks = 0
   on('tool.check', () => ({ decision: checks++ === 0 ? 'ask' : 'allow' }))
+  // tool.run : l'appel est autorisé et l'outil s'exécute (vrai ordre : tool.call, tool.check, tool.run).
   let duringCall = ''
-  on('tool.call', () => {
+  on('tool.run', () => {
     duringCall = published.at(-1) ?? ''
     return { result: {} }
   })

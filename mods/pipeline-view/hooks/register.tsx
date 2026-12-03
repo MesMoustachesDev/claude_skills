@@ -827,13 +827,13 @@ export const register: Register = on => {
   // Lecture seule : l'appel passe tel quel, on ne fait que compter. Seuls les agents du pipeline
   // sont suivis ; un refus (hook restrict-writes, permission) est compté à part.
   on('tool.call', async ($, e, next) => {
-    // L'outil dont la permission attendait démarre : elle est réglée, la session est au travail dès maintenant.
-    // Attendre la fin de l'outil laissait « attend ta réponse » pendant toute une longue commande, alors qu'en
-    // mode auto le classifieur l'avait accordée sans personne.
-    const wasWaiting = mine?.state === 'waiting' && mine.waitingOn === String(e.tool)
-    if (wasWaiting) await publish($, 'working')
+    // L'outil dont la permission attendait est passé (ou a été refusé) : le tour reprend. Le passage à « au
+    // travail » se fait déjà à tool.run quand l'outil s'exécute ; ici reste le cas d'un refus.
     const settled = async (ran: Awaited<ReturnType<typeof next>>) => {
-      if (wasWaiting && ran.deny === undefined) await markSeen($)
+      if (mine?.state === 'waiting' && mine.waitingOn === String(e.tool)) {
+        if (ran.deny === undefined) await markSeen($)
+        await publish($, 'working')
+      }
 
       return ran
     }
@@ -859,6 +859,15 @@ export const register: Register = on => {
         list.map(a => (a.id === id ? callEnded(a, { isDenied, editedFile }) : a)),
       )
     }
+  })
+
+  // La permission attendue est accordée et l'outil s'exécute : la session est au travail dès maintenant.
+  // tool.call part avant l'évaluation de la permission, tool.run seulement une fois l'appel autorisé ; en mode
+  // auto, le classifieur accorde sans personne, et une longue commande restait « attend ta réponse » jusqu'au bout.
+  on('tool.run', async ($, e, next) => {
+    if (mine?.state === 'waiting' && mine.waitingOn === String(e.tool)) await publish($, 'working')
+
+    return next(e)
   })
 
   on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
