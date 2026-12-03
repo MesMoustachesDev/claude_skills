@@ -972,3 +972,33 @@ test('reprendre le fil : rien pour un fix', async ($, on) => {
   expect(await textOf(ui, /^Reprendre le fil/)).toBeUndefined()
   await ui.unmount()
 })
+
+test('une permission accordée remet la session au travail dès que l’outil démarre, pas à sa fin', async ($, on) => {
+  engine(on, 'develop')
+  on('env.get', (_, e) => (e.name === 'HOME' ? { value: '/h' } : { value: undefined }))
+  on('session.id', () => ({ value: 'me' }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  const published: string[] = []
+  on('fs.write', (_, e) => {
+    if (e.path === '/h/.claude/activity/me.json') {
+      const a = JSON.parse(String(e.text)) as { state: string; waitingOn: string }
+      published.push(`${a.state}${a.waitingOn ? `:${a.waitingOn}` : ''}`)
+    }
+    return { value: undefined }
+  })
+  // Le mode auto renvoie « ask » au classifieur, qui accorde : rien ne dit au mod qu'aucune fenêtre ne s'ouvre.
+  // La première évaluation demande ; celle que l'appel refait trouve la permission accordée.
+  let checks = 0
+  on('tool.check', () => ({ decision: checks++ === 0 ? 'ask' : 'allow' }))
+  let duringCall = ''
+  on('tool.call', () => {
+    duringCall = published.at(-1) ?? ''
+    return { result: {} }
+  })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+
+  await $.tool.check({ tool: 'Bash', input: { command: 'npm test' }, tool_use_id: 't1', approver: 'person' } as never)
+  expect(published.at(-1)).toBe('waiting:Bash')
+  await $.tool.call({ tool: 'Bash', command: 'npm test', tool_use_id: 't1' } as never)
+  expect(duringCall).toBe('working')
+})

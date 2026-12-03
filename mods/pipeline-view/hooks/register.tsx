@@ -827,12 +827,13 @@ export const register: Register = on => {
   // Lecture seule : l'appel passe tel quel, on ne fait que compter. Seuls les agents du pipeline
   // sont suivis ; un refus (hook restrict-writes, permission) est compté à part.
   on('tool.call', async ($, e, next) => {
-    // L'outil dont la permission attendait a tourné : elle est donnée (ou refusée), le tour reprend.
+    // L'outil dont la permission attendait démarre : elle est réglée, la session est au travail dès maintenant.
+    // Attendre la fin de l'outil laissait « attend ta réponse » pendant toute une longue commande, alors qu'en
+    // mode auto le classifieur l'avait accordée sans personne.
+    const wasWaiting = mine?.state === 'waiting' && mine.waitingOn === String(e.tool)
+    if (wasWaiting) await publish($, 'working')
     const settled = async (ran: Awaited<ReturnType<typeof next>>) => {
-      if (mine?.state === 'waiting' && mine.waitingOn === String(e.tool)) {
-        if (ran.deny === undefined) await markSeen($)
-        await publish($, 'working')
-      }
+      if (wasWaiting && ran.deny === undefined) await markSeen($)
 
       return ran
     }
