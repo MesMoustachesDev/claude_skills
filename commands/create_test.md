@@ -85,6 +85,7 @@ Pose-toi ces questions :
 - Ajoute-t-il une étape au build release (minification, envoi de symboles, phase de build conditionnelle) ? Un test fixe sa condition (build signée, archive), pas seulement sa présence (learn 2026-12-01, release_pipeline_untested, 2 runs)
 - Ajoute-t-il un réglage de build (plugin, phase, propriété Gradle) ? Un test échoue si on le retire ou si sa condition change (learn 2026-12-01, build_config_without_test, 2 runs)
 - Change-t-il un type ou une signature (enum devenu type scellé, paramètre ajouté) ? Avant le gel, liste les tests existants qui l'appellent : le plan en tient compte au lieu de les re-geler techniquement après coup (learn 2026-12-02, contract_signature_changed_after_freeze, 2 runs)
+- Le bug est-il vu par l'utilisateur à l'écran ? Le test de reproduction échoue là où il le voit (vue, chargeur d'image, requête envoyée), pas seulement sur la cause dans le state holder ou les données. (learn 2026-12-03, symptom_in_view_layer_untested, 2 runs)
 
 Présente à l'utilisateur un résumé de ta compréhension et les scénarios de test que tu prévois AVANT de coder. Format :
 
