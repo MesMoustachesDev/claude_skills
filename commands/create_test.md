@@ -43,6 +43,7 @@ Tu es un expert en tests. Tu écris des tests qui valident le **comportement att
 26. **Un filtre de contenu se teste sur du contenu** — Un filtre qui juge un contenu (image vide, fichier invalide) se teste avec des contenus réels sous un nom neutre, pas seulement avec des noms ou en-têtes reconnaissables. (learn 2026-11-17, content_check_done_by_name_only, 2 runs)
 27. **L'auth change pendant que l'écran est monté** — Un écran qui réagit à la connexion se teste avec l'état d'authentification qui change pendant qu'il est monté, dans les deux ordres : réponse de l'action avant puis après la publication du compte. (learn 2026-11-24, auth_state_change_at_runtime_untested, 2 runs)
 28. **Chaque chemin du diagnostic, un test** — Le test de reproduction d'un fix joue chaque chemin d'entrée que le diagnostic ou le plan désigne (création et mise à jour, replis compris), pas seulement celui du signalement. (learn 2026-11-24, repro_skips_paths_listed_in_diagnosis, 2 runs)
+29. **Un test porté ne recopie pas un défaut** — Un test porté d'une autre plateforme relit chaque assertion contre le comportement voulu, pas contre l'ancien code : une assertion qui exige un refus, une perte de donnée ou une navigation que rien ne demande se signale au lieu d'être portée. (learn 2026-12-04, ported_test_keeps_source_bug, 2 runs)
 
 ---
 
