@@ -107,14 +107,22 @@ detect() {
 # `stack.sh lang-keys` (cfg de scripts/gauntlet/lib.sh).
 LANG_KEYS="src_dirs test_dirs test_globs layer.data presentation_dirs contract_globs probe_dir generated.exclude
 stub.include mutation.include mutation.exclude deps.exempt deps.domain_forbidden_packages ds.imports ds.forbidden ds.exempt"
-is_lang_key() { case " $(printf '%s' "$LANG_KEYS" | tr '\n' ' ') " in *" $1 "*) return 0 ;; esac; return 1; }
+LANG_KEYS_LINE=" ${LANG_KEYS//$'\n'/ } "
+is_lang_key() { case "$LANG_KEYS_LINE" in *" $1 "*) return 0 ;; esac; return 1; }
 
-# variant <langage> <chemin> — la variante (stack.ini → variants, <v>.when) du package qui contient <chemin>
+# variant <langage> <chemin> — la variante (stack.ini → variants, <v>.when) du package qui contient <chemin> : le
+# premier dossier, en remontant, qui porte un marqueur de ce langage
 variant() {
-  local ini="$STACKS/$1/stack.ini" pkg v w
+  local ini="$STACKS/$1/stack.ini" pkg vs v w m root
   [ -f "$ini" ] || return 0
-  pkg="$(package "$2")" || return 0
-  for v in $(ini_get "$ini" variants | tr ',' ' '); do
+  vs="$(ini_get "$ini" variants)"; [ -n "$vs" ] || return 0
+  pkg="$(start_dir "$2")"; root="$(root_of "$pkg")"
+  while :; do
+    for m in $(ini_get "$ini" markers | tr ',' ' '); do [ -e "$pkg/$m" ] && break 2; done
+    [ "$pkg" = "$root" ] || [ "$pkg" = / ] && return 0
+    pkg="$(dirname "$pkg")"
+  done
+  for v in $(printf '%s' "$vs" | tr ',' ' '); do
     for w in $(ini_get "$ini" "$v.when" | tr ',' ' '); do
       [ -e "$pkg/$w" ] && { printf '%s' "$v"; return 0; }
     done
@@ -141,8 +149,8 @@ value() {
   [ -n "${v:-}" ] || v="$(project_cfg "$2" "$3@$1")"
   if [ -z "$v" ]; then
     if is_lang_key "$3"; then
-      cl="$(cfg_lang "$2")"
-      { [ -z "$var" ] && { [ -z "$cl" ] || [ "$cl" = "$1" ]; }; } && v="$(project_cfg "$2" "$3")"
+      [ -z "$var" ] && v="$(project_cfg "$2" "$3")"
+      if [ -n "$v" ]; then cl="$(cfg_lang "$2")"; [ -z "$cl" ] || [ "$cl" = "$1" ] || v=""; fi
     else
       v="$(project_cfg "$2" "$3")"
     fi

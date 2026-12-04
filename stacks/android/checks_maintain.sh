@@ -12,10 +12,11 @@
 # ViewModel, UiState, événements, testTags et ds.exempt.
 presentation_files() {
   local f g
-  local dirs; dirs="$(src_dir_list | tr '\n' ' ')"; [ -n "$dirs" ] || return 0
+  local dirs pres; dirs="$(src_dir_list | tr '\n' ' ')"; [ -n "$dirs" ] || return 0
+  pres="$(stack_list presentation_dirs | tr '\n' ' ')"
   # shellcheck disable=SC2086
   (cd "$PKG_DIR" && find $dirs -type f -name '*.kt' 2>/dev/null) | sort | while IFS= read -r f; do
-    for g in $(stack_list presentation_dirs); do
+    for g in $pres; do
       # shellcheck disable=SC2254
       case "$f" in $g/*) printf '%s\n' "$f"; break ;; esac
     done
