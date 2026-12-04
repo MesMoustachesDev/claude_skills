@@ -150,7 +150,7 @@ STACK_SH="$GAUNTLET_LIB_DIR/../stack.sh"
 export CLAUDE_STACKS_DIR="${CLAUDE_STACKS_DIR:-$(cd "$GAUNTLET_LIB_DIR/../../stacks" 2>/dev/null && pwd)}"
 # Clés lues d'un coup par stack_init ; une autre clé passe par stack_val, qui interroge stack.sh.
 STACK_KEYS="extensions manifests package_manifest src_dirs test_dirs layer.data generated.exclude tool_files flutter dart"
-STACK=""; STACK_DIR=""; STACK_VALS=""
+STACK=""; STACK_DIR=""; STACK_VALS=""; STACK_VARIANT=""
 # stack_sh <args…> — stack.sh, avec la config que lit le gauntlet (GAUNTLET_CFG compris)
 stack_sh() { STACK_CFG="${CFG_FILE:-}" bash "$STACK_SH" "$@"; }
 # stack_init <chemin> — STACK, STACK_DIR et les valeurs du langage de <chemin> ; FLUTTER, DART, fichiers générés.
@@ -163,8 +163,10 @@ stack_init() {
     # stack.sh vals : une ligne par clé, vide comprise ; paste les remet en face de leur clé.
     # shellcheck disable=SC2086
     STACK_VALS="$(paste <(for k in $STACK_KEYS; do printf '%s\n' "$k"; done) <(stack_sh vals "$1" $STACK_KEYS))"
+    # Variante du package (kmp : module Kotlin Multiplatform) : ses dossiers et globs viennent de stack.ini → kmp.*
+    STACK_VARIANT="$(stack_sh variant "$1" 2>/dev/null)"
   else
-    STACK_VALS=""
+    STACK_VALS=""; STACK_VARIANT=""
   fi
   FLUTTER="$(stack_val flutter)"
   DART="$(stack_val dart)"
@@ -498,7 +500,9 @@ use_pass_scope() { SCOPE_FILE="$PASS_SCOPE_FILE"; SCOPE_ALL="$PASS_SCOPE_ALL"; }
 with_package() {
   local PKG_REL="${1%/}"; shift
   local PKG_DIR="$PROJECT_ROOT/$PKG_REL" MODE=extend PKG_NAME SCOPE_FILE SCOPE_ALL PASS_SCOPE_FILE PASS_SCOPE_ALL PASS_BASE \
-        TEST_REPORT TEST_NONE EXTRA_PKG=1
+        TEST_REPORT TEST_NONE EXTRA_PKG=1 STACK STACK_DIR STACK_VALS STACK_VARIANT FLUTTER DART LAYER_DATA_DIRS GENERATED_ERE
+  # Les valeurs du langage de ce package (sa variante : un module KMP ouvert par une feature d'un module Android).
+  stack_init "$PKG_DIR"
   # One statement: the right-hand side still reads the caller's GAUNTLET_OUT.
   local GAUNTLET_OUT="$GAUNTLET_OUT/packages/$(printf '%s' "$PKG_REL" | tr '/' '%')"
   mkdir -p "$GAUNTLET_OUT"
@@ -543,13 +547,29 @@ scope_for_tool() {
   if [ "$SCOPE_ALL" = 1 ]; then : > "$2"; else sed "s#^$1##" "$SCOPE_FILE" > "$2"; fi
 }
 
-# cfg <clé> [défaut] — lit le bloc ```ini de feature_pipeline.md
+# cfg <clé> [défaut] — lit le bloc ```ini de feature_pipeline.md. `<clé>@<variante>` (kmp) puis `<clé>@<langage>`
+# passent avant `<clé>`, pour le package courant (repo mixte, ADR 0024). Une clé de chemin (LANG_KEYS : globs de
+# stub.include, mutation.*, ds.*, deps.exempt…) passe par stack.sh, qui ne donne sa valeur sans suffixe qu'au
+# langage que vise la config, et sinon le défaut du langage (stack.ini).
 cfg() {
-  local key="$1" default="${2:-}" val
-  val="$(awk '/^```ini/{f=1;next} /^```/{f=0} f' "$CFG_FILE" \
-        | grep -E "^[[:space:]]*${key}[[:space:]]*=" | head -1 | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//')"
+  local key="$1" default="${2:-}" val=""
+  if [ -n "$STACK" ] && is_lang_key "$key"; then
+    val="$(stack_val "$key")"
+  else
+    [ -n "${STACK_VARIANT:-}" ] && val="$(cfg_raw "$key@$STACK_VARIANT")"
+    [ -n "$val" ] || [ -z "$STACK" ] || val="$(cfg_raw "$key@$STACK")"
+    [ -n "$val" ] || val="$(cfg_raw "$key")"
+  fi
   if [ -n "$val" ]; then printf '%s' "$val"; else printf '%s' "$default"; fi
 }
+# cfg_raw <clé> — la valeur écrite dans la config, telle quelle
+cfg_raw() {
+  awk '/^```ini/{f=1;next} /^```/{f=0} f' "$CFG_FILE" \
+    | grep -E "^[[:space:]]*${1//./\\.}[[:space:]]*=" | head -1 | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//'
+}
+# LANG_KEYS — clés de chemin, propres à un langage (la liste de scripts/stack.sh, lue au chargement)
+LANG_KEYS=" $(bash "$STACK_SH" lang-keys 2>/dev/null | tr '\n' ' ')"
+is_lang_key() { case "$LANG_KEYS " in *" $1 "*) return 0 ;; esac; return 1; }
 # cfg_list <clé> — une valeur par ligne, séparateur virgule, vides ignorés
 cfg_list() { cfg "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$'; }
 

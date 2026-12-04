@@ -8,7 +8,12 @@
 # le gauntlet ne les lance pas, ils ne prouvent rien ici (la QA Maestro joue le parcours sur l'émulateur).
 
 # feature_tests_here — le périmètre du package courant (couche comprise) contient un fichier de test JVM.
-feature_tests_here() { scope_files "$PKG_REL/" | grep -qE '^src/test/.*\.(kt|java)$'; }
+# Les dossiers de test JVM : test_dirs hors tests instrumentés (src/androidTest, androidDeviceTest…).
+jvm_test_dirs() { stack_list test_dirs | grep -vE '/(androidTest|androidDeviceTest|androidInstrumentedTest)$'; }
+feature_tests_here() {
+  local ere; ere="$(jvm_test_dirs | sed 's/[.[\*^$]/\\&/g' | paste -sd'|' -)"
+  [ -n "$ere" ] && scope_files "$PKG_REL/" | grep -qE "^($ere)/.*\.(kt|java)$"
+}
 
 # run_tests_json — lance la tâche de tests unitaires du module (--continue : tous les tests, même après un
 # échec), puis lit ses rapports JUnit XML (build/test-results/<tâche>/) en une ligne JSON par test
@@ -17,11 +22,13 @@ feature_tests_here() { scope_files "$PKG_REL/" | grep -qE '^src/test/.*\.(kt|jav
 # test exécuté ») ; la tâche est donc toujours rejouée.
 run_tests_json() {
   TEST_REPORT="$GAUNTLET_OUT/test_report.jsonl"; TEST_NONE=0
-  local none=ko task results targets=() f rc
+  local none=ko task results targets=() f rc dirs
   [ "${TESTS_OPTIONAL:-0}" = 1 ] && none=info
-  [ -d "$PKG_DIR/src/test" ] || { TEST_NONE=1; $none "pas de dossier src/test dans $PKG_REL"; : > "$TEST_REPORT"; return 1; }
+  dirs="$(for f in $(jvm_test_dirs); do [ -d "$PKG_DIR/$f" ] && printf '%s ' "$f"; done)"
+  [ -n "$dirs" ] || { TEST_NONE=1; $none "pas de dossier de tests JVM ($(jvm_test_dirs | paste -sd, -)) dans $PKG_REL"; : > "$TEST_REPORT"; return 1; }
   if [ -n "${LAYER:-}" ]; then
-    while IFS= read -r f; do targets+=("$f"); done < <(layer_files src/test)
+    # shellcheck disable=SC2086
+    while IFS= read -r f; do targets+=("$f"); done < <(layer_files $dirs)
     [ ${#targets[@]} -gt 0 ] || { TEST_NONE=1; $none "aucun fichier de test dans la couche $LAYER ($PKG_REL)"; : > "$TEST_REPORT"; return 1; }
   fi
   task="$(unit_test_task)"; results="$PKG_DIR/build/test-results/$task"
@@ -75,7 +82,7 @@ coverage_pkg() {
   for d in $(stack_list src_dirs); do new_lines "$base" "$PKG_REL/$d"; done | drop_generated | sort -u > "$changed"
   moved="$(cat "$GAUNTLET_OUT/moved_lines.count" 2>/dev/null)"
   [ "${moved:-0}" -gt 0 ] && info "$moved ligne(s) seulement déplacée(s) : hors couverture"
-  [ -s "$changed" ] || { info "aucune ligne modifiée dans src/main depuis $base"; return 0; }
+  [ -s "$changed" ] || { info "aucune ligne modifiée dans $(stack_list src_dirs | paste -sd, -) depuis $base"; return 0; }
   # shellcheck disable=SC2046
   python3 "$ANDROID_CHECKS_DIR/reports.py" coverage "$xml" "$PKG_DIR" $(stack_list src_dirs | tr '\n' ' ') \
     | awk -v pkg="$PKG_REL" -v thr="$thr" -v changed="$changed" '
@@ -113,11 +120,15 @@ check_mutation_scope() {
   n="$(wc -l < "$GAUNTLET_OUT/mutation_scope.txt" | tr -d ' ')"
   info "$n fichier(s) de logique à muter dans le périmètre (gabarit $SIZE) → ${GAUNTLET_OUT#$PROJECT_ROOT/}/mutation_scope.txt"
   sed 's/^/   /' "$GAUNTLET_OUT/mutation_scope.txt"
-  has_plugin 'pitest' || info "pitest non appliqué au projet : le gate mutation sera non applicable"
+  if [ "$(module_kind)" = kmp ]; then info "module Kotlin Multiplatform : le gate mutation sera non applicable (pas de pitest KMP)"
+  else has_plugin 'pitest' || info "pitest non appliqué au projet : le gate mutation sera non applicable"; fi
   return 0
 }
 check_mutation() {
   local thr files task xml all scoped total killed
+  # pitest mute du bytecode JVM d'un module Android ou Kotlin/JVM ; il n'a pas de version pour les source sets d'un
+  # module KMP (commonMain), et aucun outil de mutation Kotlin Multiplatform n'existe aujourd'hui.
+  [ "$(module_kind)" = kmp ] && { not_applicable "module Kotlin Multiplatform : pitest ne mute pas un module KMP (commonMain), aucun outil de mutation KMP"; return; }
   has_plugin 'pitest' || { not_applicable "pitest non appliqué au projet (info.solidsoft.pitest ou pl.droidsonroids.pitest) : pas de mutation"; return; }
   thr="$(cfg threshold.mutation 85)"
   files="$(mutation_files)"

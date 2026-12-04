@@ -12,7 +12,9 @@
 # ViewModel, UiState, événements, testTags et ds.exempt.
 presentation_files() {
   local f g
-  (cd "$PKG_DIR" && find src/main -type f -name '*.kt' 2>/dev/null) | sort | while IFS= read -r f; do
+  local dirs; dirs="$(src_dir_list | tr '\n' ' ')"; [ -n "$dirs" ] || return 0
+  # shellcheck disable=SC2086
+  (cd "$PKG_DIR" && find $dirs -type f -name '*.kt' 2>/dev/null) | sort | while IFS= read -r f; do
     for g in $(stack_list presentation_dirs); do
       # shellcheck disable=SC2254
       case "$f" in $g/*) printf '%s\n' "$f"; break ;; esac
@@ -75,7 +77,7 @@ strings_keys() { # <fichier> (stdin si -) → clés traduisibles, triées
 }
 check_l10n_arb() {
   local defaults locales f g base added="" used all tmp missing rc=0
-  defaults="$( { ls "$PKG_DIR"/src/main/res/values/strings.xml 2>/dev/null | sed "s#^$PROJECT_ROOT/##"
+  defaults="$( { for f in $(src_dir_list); do ls "$PKG_DIR/$f/res/values/strings.xml" 2>/dev/null; done | sed "s#^$PROJECT_ROOT/##"
                  g="$(cfg l10n.strings_glob)"; [ -n "$g" ] && expand_globs "$PROJECT_ROOT" "$g" | grep '/values/strings\.xml$'; } | sort -u)"
   [ -n "$defaults" ] || { info "pas de res/values/strings.xml dans le module"; return 0; }
   base="$(merge_base)"; tmp="$(mktemp)"
@@ -85,7 +87,8 @@ check_l10n_arb() {
   done
   rm -f "$tmp"
   all="$(for f in $defaults; do strings_keys "$PROJECT_ROOT/$f"; done | LC_ALL=C sort -u)"
-  used="$( (cd "$PKG_DIR" && grep -rnoE --include='*.kt' 'R\.(string|plurals)\.[A-Za-z_][A-Za-z0-9_]*' src/main 2>/dev/null) \
+  # shellcheck disable=SC2046
+  used="$( (cd "$PKG_DIR" && grep -rnoE --include='*.kt' 'R\.(string|plurals)\.[A-Za-z_][A-Za-z0-9_]*' $(src_dir_list) /dev/null 2>/dev/null) \
     | filter_scope_lines "$PKG_REL/" | sed -E 's/.*R\.(string|plurals)\.//' | LC_ALL=C sort -u \
     | LC_ALL=C comm -12 - <(printf '%s\n' "$all") | LC_ALL=C comm -23 - <(printf '%s\n' $added | LC_ALL=C sort -u))"
   added="$(printf '%s\n' $added | grep -v '^$')"
@@ -133,6 +136,8 @@ check_deprecated_api() {
 check_package_readme() {
   local readme="$PKG_DIR/README.md" rc=0 sec
   has_plugin_in_module 'com\.android\.application|android\.application' && { info "module d'application, README de package non exigé"; return 0; }
+  # `readme.sections = none` (ou `readme.sections@kmp = none`) : le projet ne tient pas de README par module.
+  [ "$(cfg readme.sections)" = none ] && { not_applicable "readme.sections = none : le projet ne tient pas de README par module${STACK_VARIANT:+ $STACK_VARIANT}"; return; }
   [ -f "$readme" ] || { ko "README.md absent dans $PKG_REL — but du module et API publique"; return 1; }
   while IFS= read -r sec; do
     [ -n "$sec" ] || continue

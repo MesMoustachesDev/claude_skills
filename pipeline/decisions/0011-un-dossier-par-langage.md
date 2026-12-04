@@ -2,7 +2,8 @@
 
 Statut : acceptée (2026-11-06), amendée le 2026-11-06 (check non applicable ; outil absent du projet, rapport et evidence),
 amendée le 2026-11-24 (Android : mise fournit le JDK, gabarit `mise.toml` à l'init),
-amendée le 2026-12-03 (/fix : les tests Swift reconnus sans pile Swift)
+amendée le 2026-12-03 (/fix : les tests Swift reconnus sans pile Swift),
+amendée le 2026-12-04 (variantes d'un langage : module KMP ; config par langage dans un repo mixte, ADR 0024)
 Où elle vit : `scripts/stack.sh` (détection, valeurs) · `stacks/<langage>/` (`stack.ini`, `checks.sh`,
 `templates/`) · `rules/stacks/<langage>*.md` (doctrine, frontmatter `paths:`) · `stacks/README.md` ·
 `scripts/gauntlet/tests/test_stack.sh`
@@ -61,6 +62,12 @@ des projets qui ne l'utilisent pas.
   l'ordre changeait. Sans pile Swift, les conventions XCTest (`<App>Tests/*.swift`, `*Tests.swift`, `Tests/` de
   SwiftPM) rejoignent les globs génériques de `scripts/fix/lib.sh` ; le refus du reproducer dit de déclarer un
   autre motif dans `test_paths` avant d'écrire. Test : `scripts/gauntlet/tests/test_hook_fix_swift_tests.sh`.
+
+- **Variantes et repo mixte** (amendement du 2026-12-04, ADR 0024) : un langage peut déclarer des variantes de
+  package (`variants`, `<v>.when`, `<v>.<clé>` dans `stack.ini`) ; un module Kotlin Multiplatform est la variante
+  `kmp` d'`android`, pas un langage. « La config du projet prime clé par clé » devient : `<clé>@<variante>`,
+  `<clé>@<langage>`, puis `<clé>` ; une clé de chemin sans suffixe (`LANG_KEYS` de `stack.sh`) ne vaut que pour le
+  langage que vise la config, et les autres langages du repo prennent leur `stack.ini`.
 
 ## Conséquences
 

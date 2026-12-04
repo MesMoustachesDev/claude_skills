@@ -21,6 +21,18 @@ dans `lib/` et du Kotlin dans `android/app/`. `stack = <langage>` dans le bloc i
 `stack.sh get <clé> <chemin>` rend la valeur de la config du projet si elle la donne, sinon celle de
 `stack.ini`. Dans une valeur, `{flutter}`, `{dart}`, `{gradle}` renvoient aux clés du même nom.
 
+**Variantes** (ADR 0024) : un langage déclare des sortes de packages (`variants = kmp`, `kmp.when = src/commonMain,
+src/commonTest`) ; pour un package de la variante, `kmp.<clé>` de `stack.ini` passe avant `<clé>`. Un module Kotlin
+Multiplatform est la variante `kmp` d'`android` : ses sources par source set (`src/commonMain`, `iosMain`…), ses tests
+(`src/commonTest`, `androidHostTest`…), ses tâches Gradle (`kmp_*_task`). `stack.sh variant <chemin>` la nomme.
+
+**Repo mixte** (un projet Flutter avec des modules KMP) : dans la config du projet, `<clé>@<variante>` puis
+`<clé>@<langage>` passent avant `<clé>` (`stub.include@kmp = src/commonMain/**/*UseCase.kt`). Une **clé de chemin**
+(`stack.sh lang-keys` : dossiers, globs, `stub.include`, `mutation.*`, `ds.*`, `deps.exempt`…) sans suffixe ne vaut
+que pour le langage que vise la config (`stack`, sinon celui d'`app_dir`, défaut la racine ; `stack.sh cfg-lang`), hors
+variante ; les autres langages du repo prennent leur `stack.ini`. Les autres clés (commandes, seuils, QA) valent
+partout. Le gauntlet (`cfg`) suit le même ordre.
+
 Les scripts Python (`pipeline.py`, `review.py`, `report.py`) passent par `scripts/stacklib.py`, qui appelle
 `stack.sh`. `stack.sh vals <chemin> <clé>…` rend plusieurs valeurs d'un coup (hooks) ; `stack.sh package
 <chemin>` le dossier du package qui contient un chemin ; `STACK_CFG=<fichier>` lit une autre config que celle
@@ -47,10 +59,10 @@ Suite, rouge et noms de tests : le déroulé est commun (`run_suite_check`, `run
 | Langage | Marqueurs | Checks | Outils de la machine |
 |---|---|---|---|
 | `flutter` | `pubspec.yaml` | tous (dart_code_linter, mutation_test, outils AST Dart) | fvm, mason |
-| `android` | `settings.gradle(.kts)`, `build.gradle(.kts)` | compilation, lint, detekt*, ktlint/Spotless*, tests JUnit XML, Kover/JaCoCo*, pitest*, couches, stubs `TODO()`, design system, `strings.xml` (* : si le build l'applique, sinon `[N/A]`) | JDK, `./gradlew`, Android CLI (`android_cli.sh` : previews Compose, `layout`, `emulator`), adb |
+| `android` | `settings.gradle(.kts)`, `build.gradle(.kts)` | compilation, lint, detekt*, ktlint/Spotless*, tests JUnit XML, Kover/JaCoCo*, pitest*, couches, stubs `TODO()`, design system, `strings.xml` (* : si le build l'applique, sinon `[N/A]`). Variante `kmp` (module Kotlin Multiplatform) : compilation hôte Android + simulateur iOS, tests de l'hôte (commonTest), pas de lint d'office, mutation `[N/A]` | JDK, `./gradlew`, Android CLI (`android_cli.sh` : previews Compose, `layout`, `emulator`), adb |
 
 Android : `gradle_run.sh` lance une tâche depuis le dossier d'un module (racine Gradle, tâches qualifiées,
-alias `:@unitTest` / `:@compile` / `:@lint` selon que le module est Android ou Kotlin/JVM, fichiers de test en
+alias `:@unitTest` / `:@compile` / `:@lint` selon que le module est Android, Kotlin/JVM ou KMP, fichiers de test en
 `--tests`) ; `reports.py` lit les rapports XML (JUnit, JaCoCo/Kover, lint, detekt, pitest). Pas de brick : le
 scaffold d'un module se fait en copiant le module voisin (`rules/stacks/android.md`, Contrats).
 

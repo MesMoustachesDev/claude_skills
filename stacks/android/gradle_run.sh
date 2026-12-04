@@ -2,7 +2,7 @@
 # gradle_run.sh — lance une tâche Gradle sur le module du dossier courant, depuis la racine Gradle.
 #
 #   gradle_run.sh <arg>…      depuis un module (ou un dossier dedans)
-#   gradle_run.sh --where     « racine<TAB>chemin du module<TAB>android|jvm », rien lancé
+#   gradle_run.sh --where     « racine<TAB>chemin du module<TAB>android|jvm|kmp », rien lancé
 #
 # Les commandes du langage (stack.ini → test_cmd, test_files_cmd, analyze_cmd…) tournent dans le dossier du
 # package, comme `flutter test`. Gradle, lui, se lance depuis la racine (settings.gradle.kts, ./gradlew) avec des
@@ -18,8 +18,11 @@
 #   :@lint         → Android lint (lint_task, jvm_lint_task)
 #   <fichier>.kt   → --tests <paquet>.<Classe> (un fichier de test donné en argument, /reviewPR run-tests)
 #   le reste       → tel quel (--continue, -P…)
-# Type de module : « android » si son build cite android (com.android.library, un plugin de convention
-# *.android.*, un bloc android {}), sinon « jvm » (un module domaine en kotlin("jvm")). GRADLE_MODULE_KIND force.
+# Type de module : « kmp » si c'est un module Kotlin Multiplatform (variante kmp de stack.ini : src/commonMain ou
+# src/commonTest dans le module), sinon « android » si son build cite android (com.android.library, un plugin de
+# convention *.android.*, un bloc android {}), sinon « jvm » (un module domaine en kotlin("jvm")).
+# GRADLE_MODULE_KIND force. Un alias peut valoir plusieurs tâches (kmp_compile_task : hôte Android et simulateur
+# iOS), chacune qualifiée ; un alias vide pour ce type (kmp_lint_task) est une erreur : l'appelant le vérifie avant.
 # La commande Gradle : variable GRADLE, sinon la clé `gradle` (./gradlew), relative à la racine.
 # mise (mise.jdx.dev) : si la racine Gradle a un mise.toml (ou .mise.toml) et que la commande de la clé `mise`
 # (variable MISE, défaut `mise`) existe, Gradle tourne sous `mise x --` : le JDK et l'environnement que le projet
@@ -52,6 +55,7 @@ case "$module" in "$root"/*) ;; *) module="$root" ;; esac
 path=""; [ "$module" = "$root" ] || path=":$(printf '%s' "${module#"$root"/}" | tr '/' ':')"
 
 kind="${GRADLE_MODULE_KIND:-}"
+if [ -z "$kind" ] && [ "$(bash "$STACK_SH" variant "$module" 2>/dev/null)" = kmp ]; then kind=kmp; fi
 if [ -z "$kind" ]; then
   kind=jvm
   for b in "$module/build.gradle.kts" "$module/build.gradle"; do
@@ -62,7 +66,8 @@ fi
 if [ "${1:-}" = --where ]; then printf '%s\t%s\t%s\n' "$root" "$path" "$kind"; exit 0; fi
 
 # Valeurs du langage, d'un coup (la config du projet prime : STACK_CFG si le gauntlet la passe).
-vals="$(bash "$STACK_SH" vals "$module" gradle unit_test_task jvm_unit_test_task compile_task jvm_compile_task lint_task jvm_lint_task mise 2>/dev/null)"
+vals="$(bash "$STACK_SH" vals "$module" gradle unit_test_task jvm_unit_test_task compile_task jvm_compile_task lint_task jvm_lint_task mise \
+  kmp_unit_test_task kmp_compile_task kmp_lint_task 2>/dev/null)"
 val() { printf '%s\n' "$vals" | sed -n "${1}p"; }
 gradle="${GRADLE:-$(val 1)}"; gradle="${gradle:-./gradlew}"
 mise="${MISE:-$(val 8)}"; case "$mise" in off|none) mise="" ;; esac
@@ -76,6 +81,7 @@ task_for() { # task_for <alias> → la tâche du type de module
     unitTest:android) val 2 ;; unitTest:jvm) val 3 ;;
     compile:android)  val 4 ;; compile:jvm)  val 5 ;;
     lint:android)     val 6 ;; lint:jvm)     val 7 ;;
+    unitTest:kmp)     val 9 ;; compile:kmp)  val 10 ;; lint:kmp) val 11 ;;
   esac
 }
 
@@ -84,8 +90,8 @@ for a in "$@"; do
   case "$a" in
     :@*)
       t="$(task_for "${a#:@}")"
-      [ -n "$t" ] || { echo "gradle_run.sh : alias inconnu $a (unitTest, compile, lint)" >&2; exit 2; }
-      args+=("$path:$t") ;;
+      [ -n "$t" ] || { echo "gradle_run.sh : alias inconnu $a pour un module $kind (unitTest, compile, lint ; tâche vide dans stack.ini ?)" >&2; exit 2; }
+      for t in $t; do args+=("$path:$t"); done ;;
     "$path":*) args+=("$a") ;;  # déjà qualifiée (`-x :mobile:processDebugGoogleServices`)
     :*) args+=("$path$a") ;;
     *.kt|*.java)

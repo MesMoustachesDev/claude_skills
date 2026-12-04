@@ -20,7 +20,7 @@ se supprime pas.
 | [0008](0008-doctrine-prechargee.md) | La doctrine est préchargée comme skill, les règles projet viennent de .claude/rules | amendée (2026-11-19 : config des scripts dans .claude/pipeline, règles d'écran sous paths: ; 2026-11-20 : le banc précharge les skills) |
 | [0009](0009-liste-des-tests-avant-ecriture.md) | La liste des tests se décide avant d'en écrire un | acceptée |
 | [0010](0010-question-qui-se-suffit.md) | Une question à Thibault se pose en AskUserQuestion et se suffit à elle-même | acceptée |
-| [0011](0011-un-dossier-par-langage.md) | Ce qui est propre à un langage vit dans son dossier et ne se charge que pour ce langage | acceptée |
+| [0011](0011-un-dossier-par-langage.md) | Ce qui est propre à un langage vit dans son dossier et ne se charge que pour ce langage | amendée (2026-12-04 : variantes, repo mixte, 0024) |
 | [0012](0012-revue-sans-effet-sur-l-environnement-partage.md) | Une revue lit la config à la racine du repo, prépare son worktree et n'installe rien sur le simulateur partagé | amendée (2026-11-19) |
 | [0013](0013-epic-lance-les-sous-sessions.md) | /epic orchestre les /feature et les /fix et lance lui-même leurs sessions | acceptée |
 | [0014](0014-un-epic-a-son-plan.md) | Un epic a son plan dans `.claude/plans/`, écrit avant tout lancement | acceptée |
@@ -33,3 +33,4 @@ se supprime pas.
 | [0021](0021-bastien-neuf-en-boucle-de-revue.md) | Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris | acceptée |
 | [0022](0022-relecteur-neuf-a-chaque-passe.md) | Chaque nouvelle passe d'un relecteur (Victor, Romain, Gaëlle, Camille) est un agent neuf, qui reçoit sa revue d'avant | acceptée |
 | [0023](0023-un-worktree-par-session.md) | Un /feature ou un /fix lancé dans un worktree de session le garde, au lieu d'en créer un second | acceptée |
+| [0024](0024-module-kmp-et-repo-mixte.md) | Un module Kotlin Multiplatform est une variante d'Android, et la config d'un repo mixte se règle par langage | acceptée |

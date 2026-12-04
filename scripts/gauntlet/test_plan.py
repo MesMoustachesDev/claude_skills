@@ -19,7 +19,8 @@ depuis <base> comptent.
 
 Fichiers de test reconnus, par langage : Dart, `<package>/test/**/*_test.dart` et `<package>/test/**/*.feature` ;
 Kotlin (module Gradle), `<module>/src/test/**/*Test(s).kt`, `<module>/src/androidTest/**/*.kt` et les `.feature` sous
-`src/test` ou `src/androidTest` (d'ordinaire `src/test/resources`). Un nom de test Kotlin est celui de la
+`src/test` ou `src/androidTest` (d'ordinaire `src/test/resources`) ; module KMP : `src/<x>Test/**/*Test(s).kt`
+(commonTest, androidHostTest, iosTest…). Un nom de test Kotlin est celui de la
 méthode JUnit (`@Test`, `@ParameterizedTest`…) : le texte entre backticks, l'identifiant sinon, `@DisplayName`
 s'il y en a un. Kotlin n'a pas de runner Gherkin : un scénario du `.feature` est écrit quand une méthode de test du
 module porte son titre (casse ignorée) ; cette méthode est le scénario, `match` ne la compte pas en plus.
@@ -109,11 +110,18 @@ def is_test_file(f: str, package: str) -> bool:
         rest = f[len(p):]
         if rest.startswith('test/') and (f.endswith('_test.dart') or f.endswith('.feature')):
             return True
-        if rest.startswith('src/test/') and (re.search(r'Tests?\.kt$', f) or f.endswith('.feature')):
+        m = KT_TEST_DIR.match(rest)
+        if m and m.group(1) in KT_DEVICE_TESTS and (f.endswith('.kt') or f.endswith('.feature')):
             return True
-        if rest.startswith('src/androidTest/') and (f.endswith('.kt') or f.endswith('.feature')):
+        if m and (re.search(r'Tests?\.kt$', f) or f.endswith('.feature')):
             return True
     return False
+
+
+# Dossiers de test Kotlin d'un module : src/test, src/androidTest (Android), et les source sets de test d'un module
+# Kotlin Multiplatform (src/commonTest, androidHostTest, iosTest…). Ceux d'un appareil prennent tout .kt.
+KT_TEST_DIR = re.compile(r'src/(test|[A-Za-z0-9]+Test)/')
+KT_DEVICE_TESTS = {'androidTest', 'androidDeviceTest', 'androidInstrumentedTest'}
 
 
 def decode(raw: str, ids: set[str], package: str) -> tuple[list[dict], list[dict]]:
@@ -223,7 +231,7 @@ def test_files(tdir: Path, kotlin: bool):
         return []
     if not kotlin:
         return sorted(tdir.rglob('*_test.dart'))
-    return sorted(p for p in tdir.rglob('*.kt') if tdir.name == 'androidTest' or re.search(r'Tests?\.kt$', p.name))
+    return sorted(p for p in tdir.rglob('*.kt') if tdir.name in KT_DEVICE_TESTS or re.search(r'Tests?\.kt$', p.name))
 
 
 def submodule_git(root: Path, sub: str) -> list[str]:
@@ -274,9 +282,10 @@ def written(root: Path, package: str, base: str) -> set[tuple[str, str]]:
 
 def _written_in(root: Path, package: str, at_base, scenarios) -> set[tuple[str, str]]:
     out = set()
-    # Dart : <package>/test ; Kotlin : <module>/src/test et src/androidTest
-    dirs = [(root / package / 'test', False), (root / package / 'src' / 'test', True),
-            (root / package / 'src' / 'androidTest', True)]
+    # Dart : <package>/test ; Kotlin : <module>/src/test et src/androidTest, ou les source sets de test KMP
+    src = root / package / 'src'
+    kt = sorted(d for d in src.iterdir() if d.is_dir() and KT_TEST_DIR.match(f'src/{d.name}/')) if src.is_dir() else []
+    dirs = [(root / package / 'test', False)] + [(d, True) for d in kt]
     kt_new, kt_all, scen_new, scen_all = set(), set(), set(), set()
     for tdir, kotlin in dirs:
         names_of = kotlin_test_names if kotlin else test_names

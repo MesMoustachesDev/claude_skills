@@ -13,8 +13,10 @@ check_analyze() {
 }
 analyze_pkg() {
   local log="$GAUNTLET_OUT/gradle_compile.log" errors warns issues rc=0 out_of_scope=0
-  gradle_log compile :@compile; local crc=$?
-  errors="$(kotlin_diag "$log" e)"
+  # --continue : chaque compilation (module KMP : hôte Android et simulateur iOS) donne ses erreurs, pas seulement la
+  # première qui échoue ; une erreur de commonTest vue par les deux n'est listée qu'une fois.
+  gradle_log compile :@compile --continue; local crc=$?
+  errors="$(kotlin_diag "$log" e | awk '!seen[$0]++')"
   if [ "$crc" != 0 ]; then
     # Couche : une erreur dans un fichier que l'autre moitié écrit en même temps n'est pas la sienne (le gate
     # complet, après les deux, compile tout). Une erreur sans fichier (build cassé) bloque toujours.
@@ -29,8 +31,11 @@ analyze_pkg() {
   fi
   warns="$(kotlin_diag "$log" w | drop_generated | filter_scope_lines "$PKG_REL/")"
   [ -n "$warns" ] && { printf '%s\n' "$warns" | head -30 | sed 's/^/   ✗ /'; ko "avertissements du compilateur dans le périmètre"; rc=1; }
-  # Android lint : un module JVM pur n'en a que s'il applique com.android.lint.
-  if [ "$(module_kind)" = android ] || has_plugin 'com\.android\.lint'; then
+  # Android lint : un module JVM pur n'en a que s'il applique com.android.lint ; un module KMP, que si
+  # kmp_lint_task nomme une tâche (le plugin KMP d'AGP n'en expose pas d'office).
+  if [ "$(module_kind)" = kmp ] && [ -z "$(lint_task)" ]; then
+    info "module Kotlin Multiplatform sans tâche lint (kmp_lint_task vide) : pas d'Android lint, compilateur seulement"
+  elif [ "$(module_kind)" = android ] || has_plugin 'com\.android\.lint'; then
     lint_issues "$GAUNTLET_OUT/lint_issues.txt" || rc=1
     issues="$(cat "$GAUNTLET_OUT/lint_issues.txt")"
     if [ -n "$issues" ]; then
@@ -152,7 +157,7 @@ check_no_stubs() {
         }' "$f"
     done)"
   [ -z "$hits" ] && return 0
-  printf '%s\n' "$hits"; printf '\n%d stub(s) restant(s) dans src/main\n' "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
+  printf '%s\n' "$hits"; printf '\n%d stub(s) restant(s) dans le code (%s)\n' "$(printf '%s\n' "$hits" | wc -l | tr -d ' ')" "$(stack_list src_dirs | paste -sd, -)"
   return 1
 }
 

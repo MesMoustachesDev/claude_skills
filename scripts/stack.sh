@@ -10,6 +10,20 @@
 #                                  jusqu'à la racine du repo, qui porte un marqueur d'un langage connu ; exit 1 sinon
 #   stack.sh markers               marqueurs de tous les langages, un par ligne
 #   stack.sh list                  langages connus, leur priorité et leurs marqueurs
+#   stack.sh variant [chemin]      la variante du package qui contient <chemin> (kmp pour un module Kotlin
+#                                  Multiplatform), vide s'il n'en a pas
+#   stack.sh cfg-lang [chemin]     le langage que visent les clés génériques de la config du projet
+#   stack.sh lang-keys             les clés de chemin (voir plus bas), une par ligne
+#
+# Variantes : un langage peut déclarer des sortes de packages (stack.ini → variants = kmp, kmp.when = chemins dont
+# la présence dans le package la désigne). Pour un package de la variante V, `V.<clé>` de stack.ini passe avant
+# `<clé>` : un module KMP a ses sources sous src/commonMain…, pas sous src/main.
+#
+# Config du projet et langages (repo mixte, ADR 0024) : `<clé>@<variante>` puis `<clé>@<langage>` passent avant
+# `<clé>`. Les clés de chemin (LANG_KEYS : dossiers, globs, paquets, motifs de code) sans suffixe ne valent que pour
+# le langage que vise la config (`stack` s'il force, sinon celui de app_dir, défaut la racine), hors variante : un
+# repo Flutter qui a des modules KMP garde ses globs lib/src/… pour Flutter, et ses modules KMP prennent
+# `stub.include@kmp` ou, à défaut, les valeurs de stack.ini. Les autres clés (commandes, seuils) valent partout.
 #
 # Détection : on remonte de <chemin> vers la racine du repo ; le premier dossier qui contient un marqueur d'un
 # langage (stack.ini → markers) décide. Deux langages marqués dans le même dossier : le plus petit `priority`
@@ -24,7 +38,8 @@
 # (à défaut, l'ancien emplacement <racine>/.claude/rules/feature_pipeline.md)
 # (GAUNTLET_CFG du gauntlet, template de pr_gauntlet.sh). Une valeur qui commence par `~/` est rendue absolue.
 set -u
-STACKS="${CLAUDE_STACKS_DIR:-$HOME/.claude/stacks}"
+# Les langages de ce checkout (un worktree de ~/.claude se teste avec les siens), sauf CLAUDE_STACKS_DIR.
+STACKS="${CLAUDE_STACKS_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../stacks" 2>/dev/null && pwd)}"
 
 # ini_get <fichier> <clé> — `clé = valeur` d'un fichier ini simple (commentaires #, pas de sections)
 ini_get() {
@@ -88,15 +103,55 @@ detect() {
   return 1
 }
 
-# value <langage> <racine> <clé> — config du projet, sinon stack.ini ; `{clé}` remplacé par la valeur de cette clé
-# (`test_cmd = {flutter} test` avec `flutter = fvm flutter` dans la config → `fvm flutter test`).
+# Clés de chemin : leur valeur ne vaut que pour un langage (et une variante). Seule liste : le gauntlet la lit par
+# `stack.sh lang-keys` (cfg de scripts/gauntlet/lib.sh).
+LANG_KEYS="src_dirs test_dirs test_globs layer.data presentation_dirs contract_globs probe_dir generated.exclude
+stub.include mutation.include mutation.exclude deps.exempt deps.domain_forbidden_packages ds.imports ds.forbidden ds.exempt"
+is_lang_key() { case " $(printf '%s' "$LANG_KEYS" | tr '\n' ' ') " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# variant <langage> <chemin> — la variante (stack.ini → variants, <v>.when) du package qui contient <chemin>
+variant() {
+  local ini="$STACKS/$1/stack.ini" pkg v w
+  [ -f "$ini" ] || return 0
+  pkg="$(package "$2")" || return 0
+  for v in $(ini_get "$ini" variants | tr ',' ' '); do
+    for w in $(ini_get "$ini" "$v.when" | tr ',' ' '); do
+      [ -e "$pkg/$w" ] && { printf '%s' "$v"; return 0; }
+    done
+  done
+}
+
+# cfg_lang <racine> — le langage que visent les clés génériques de la config : `stack` s'il force, sinon celui de
+# app_dir (défaut : la racine) ; vide si rien n'y est reconnu (les clés génériques valent alors partout).
+CFG_LANG_MEMO=""; CFG_LANG_DONE=""
+cfg_lang() {
+  [ "$CFG_LANG_DONE" = "$1" ] && { printf '%s' "$CFG_LANG_MEMO"; return; }
+  local app; app="$(project_cfg "$1" app_dir)"
+  CFG_LANG_MEMO="$(detect "$1/${app:-.}" 2>/dev/null)"; CFG_LANG_DONE="$1"
+  printf '%s' "$CFG_LANG_MEMO"
+}
+
+# value <langage> <racine> <clé> [variante] — config du projet, sinon stack.ini ; `{clé}` remplacé par la valeur
+# de cette clé (`test_cmd = {flutter} test` avec `flutter = fvm flutter` dans la config → `fvm flutter test`).
+# Ordre : `<clé>@<variante>`, `<clé>@<langage>`, `<clé>` (clé de chemin : seulement pour le langage de la config,
+# hors variante), puis stack.ini `<variante>.<clé>`, `<clé>`.
 value() {
-  local v ref depth=0
-  v="$(project_cfg "$2" "$3")"
+  local v ref depth=0 var="${4:-}" cl
+  [ -n "$var" ] && v="$(project_cfg "$2" "$3@$var")"
+  [ -n "${v:-}" ] || v="$(project_cfg "$2" "$3@$1")"
+  if [ -z "$v" ]; then
+    if is_lang_key "$3"; then
+      cl="$(cfg_lang "$2")"
+      { [ -z "$var" ] && { [ -z "$cl" ] || [ "$cl" = "$1" ]; }; } && v="$(project_cfg "$2" "$3")"
+    else
+      v="$(project_cfg "$2" "$3")"
+    fi
+  fi
+  [ -n "$v" ] || [ -z "$var" ] || v="$(ini_get "$STACKS/$1/stack.ini" "$var.$3")"
   [ -n "$v" ] || v="$(ini_get "$STACKS/$1/stack.ini" "$3")"
   while [[ "$v" =~ \{([a-z_.]+)\} ]] && [ $depth -lt 5 ]; do
     ref="${BASH_REMATCH[1]}"
-    v="${v//\{$ref\}/$(value "$1" "$2" "$ref")}"
+    v="${v//\{$ref\}/$(value "$1" "$2" "$ref" "$var")}"
     depth=$((depth + 1))
   done
   case "$v" in "~/"*) v="$HOME/${v#\~/}" ;; esac
@@ -125,17 +180,20 @@ case "${1:-}" in
   get)
     [ -n "${2:-}" ] || { echo "usage : stack.sh get <clé> [chemin]" >&2; exit 2; }
     s="$(detect "${3:-}")" || exit $?
-    printf '%s\n' "$(value "$s" "$(root_of "$(start_dir "${3:-}")")" "$2")" ;;
+    printf '%s\n' "$(value "$s" "$(root_of "$(start_dir "${3:-}")")" "$2" "$(variant "$s" "${3:-}")")" ;;
   vals)
     s="$(detect "${2:-}")" || exit $?
-    r="$(root_of "$(start_dir "${2:-}")")"
+    r="$(root_of "$(start_dir "${2:-}")")"; var="$(variant "$s" "${2:-}")"
     shift 2
-    for k in "$@"; do printf '%s\n' "$(value "$s" "$r" "$k")"; done ;;
+    for k in "$@"; do printf '%s\n' "$(value "$s" "$r" "$k" "$var")"; done ;;
+  variant) s="$(detect "${2:-}")" || exit $?; v="$(variant "$s" "${2:-}")"; [ -n "$v" ] && printf '%s\n' "$v"; exit 0 ;;
+  cfg-lang) printf '%s\n' "$(cfg_lang "$(root_of "$(start_dir "${2:-}")")")" ;;
+  lang-keys) printf '%s\n' $LANG_KEYS ;;
   package) package "${2:-}" ;;
   markers) all_markers ;;
   list)
     while IFS=$'\t' read -r p name; do
       printf '%-10s priorité %-3s marqueurs : %s\n' "$name" "$p" "$(ini_get "$STACKS/$name/stack.ini" markers)"
     done < <(known) ;;
-  *) sed -n '2,24p' "${BASH_SOURCE[0]}"; [ "${1:-}" = -h ] || [ "${1:-}" = --help ] ;;
+  *) sed -n '2,38p' "${BASH_SOURCE[0]}"; [ "${1:-}" = -h ] || [ "${1:-}" = --help ] ;;
 esac

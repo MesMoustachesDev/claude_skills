@@ -94,6 +94,9 @@ mutation.exclude = **/di/**, **/*Module.kt, **/*UiState.kt, **/*UiEvent.kt, **/*
 
 # ---------------------------------------------------------------------------
 # Fichiers qui doivent être des stubs (TODO()) après l'étape ARCHITECT (globs relatifs au module)
+# Repo mixte (ADR 0024) : ces globs ne valent que pour le langage de la config ; un autre langage du repo (un
+# module KMP : variante kmp d'android) prend les défauts de son stack.ini, ou `<clé>@kmp` / `<clé>@android` ici.
+# Pareil pour mutation.*, deps.exempt, deps.domain_forbidden_packages et ds.*.
 # ---------------------------------------------------------------------------
 stub.include = src/main/**/data/**/*Impl.kt, src/main/**/data/**/*Mapper.kt, src/main/**/domain/**/*UseCase.kt, src/main/**/*ViewModel.kt, src/main/**/*Screen.kt
 

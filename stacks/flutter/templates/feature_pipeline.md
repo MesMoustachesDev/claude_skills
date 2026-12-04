@@ -95,6 +95,9 @@ mutation.exclude = **/*.g.dart, **/*.freezed.dart, **/keys.dart, **/*_event.dart
 
 # ---------------------------------------------------------------------------
 # Fichiers qui doivent être des stubs après l'étape ARCHITECT (globs relatifs au package)
+# Repo mixte (ADR 0024) : ces globs ne valent que pour le langage de la config ; un autre langage du repo (un
+# module KMP : variante kmp d'android) prend les défauts de son stack.ini, ou `<clé>@kmp` / `<clé>@android` ici.
+# Pareil pour mutation.*, deps.exempt, deps.domain_forbidden_packages et ds.*.
 # ---------------------------------------------------------------------------
 stub.include = lib/src/data/**/*_impl.dart, lib/src/data/mapper/*.dart, lib/src/domain/usecase/*.dart, lib/src/presentation/**/bloc/*_bloc.dart, lib/src/presentation/**/view/*.dart
 

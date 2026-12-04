@@ -3,6 +3,9 @@
 # (stack_load_checks) après les checks communs, quand le package est un module Gradle (scripts/stack.sh detect).
 # Le package du pipeline est un module : son dossier porte build.gradle(.kts), son code vit sous src/main, ses
 # tests sous src/test (JVM, ce que le gauntlet lance) et src/androidTest (instrumentés : QA, pas le gauntlet).
+# Module Kotlin Multiplatform (variante kmp, stack.ini → kmp.*) : code sous src/commonMain, androidMain, iosMain…,
+# tests sous src/commonTest, androidHostTest, iosTest ; compilation hôte Android + simulateur iOS, tests de l'hôte
+# (JVM). Les checks lisent src_dirs / test_dirs, jamais src/main en dur.
 #
 #   checks_static.sh    analyze (compilation, Android lint, detekt s'il est appliqué), format (ktlint ou Spotless),
 #                       deps, error_handling, stub_check, no_stubs, no_temp_markers
@@ -35,10 +38,20 @@ gradle_log() {
   local name="$1"; shift
   gradle_pkg "$@" > "$GAUNTLET_OUT/gradle_$name.log" 2>&1
 }
-# module_kind — android | jvm (gradle_run.sh --where)
+# module_kind — android | jvm | kmp (gradle_run.sh --where)
 module_kind() { gradle_pkg --where 2>/dev/null | cut -f3; }
-# unit_test_task — la tâche de tests unitaires du module (testDebugUnitTest, ou test pour un module JVM)
-unit_test_task() { if [ "$(module_kind)" = android ]; then stack_val unit_test_task; else stack_val jvm_unit_test_task; fi; }
+# unit_test_task — la tâche de tests unitaires du module (testDebugUnitTest, test pour un module JVM,
+# testAndroidHostTest pour un module KMP : commonTest et androidHostTest sur la JVM)
+unit_test_task() {
+  case "$(module_kind)" in android) stack_val unit_test_task ;; kmp) stack_val kmp_unit_test_task ;; *) stack_val jvm_unit_test_task ;; esac
+}
+# lint_task — la tâche Android lint du module ; vide pour un module KMP sans tâche lint (kmp_lint_task)
+lint_task() {
+  case "$(module_kind)" in android) stack_val lint_task ;; kmp) stack_val kmp_lint_task ;; *) stack_val jvm_lint_task ;; esac
+}
+# src_dir_list / test_dir_list — dossiers de code / de test du package qui existent, relatifs au package
+src_dir_list()  { local d; for d in $(stack_list src_dirs);  do [ -d "$PKG_DIR/$d" ] && printf '%s\n' "$d"; done; }
+test_dir_list() { local d; for d in $(stack_list test_dirs); do [ -d "$PKG_DIR/$d" ] && printf '%s\n' "$d"; done; }
 
 # build_files — fichiers où un projet applique ses plugins : le build du module, celui de la racine Gradle, le
 # catalogue de versions, les plugins de convention (build-logic/, buildSrc/).
