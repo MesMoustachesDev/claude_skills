@@ -69,6 +69,13 @@ export const busyIn = (all: SessionActivity[], worktree: string, me: string, at:
       (a.cwd === worktree || a.cwd.startsWith(`${worktree}/`)),
   )
 
+/**
+ * Le dossier d'un run : le worktree dont la branche est `<kind>/<nom>` (ADR 0023 : un worktree de session
+ * adopté garde son nom de dossier), sinon `.claude/worktrees/<kind>-<nom>`, où /feature et /fix le créent.
+ */
+export const runWorktree = (worktrees: Map<string, string>, main: string, target: { kind: 'feature' | 'fix'; name: string }): string =>
+  worktrees.get(`${target.kind}/${target.name}`) ?? `${main}/.claude/worktrees/${target.kind}-${target.name}`
+
 /** `/feature <nom> …` ou `/fix <nom> …` → le nom du pipeline repris, vide pour help, list, init. */
 export const pipelineTarget = (command: string, args: string): { kind: 'feature' | 'fix'; name: string } | null => {
   if (command !== 'feature' && command !== 'fix') return null

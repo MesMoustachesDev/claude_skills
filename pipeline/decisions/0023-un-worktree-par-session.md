@@ -1,9 +1,9 @@
 # 0023 — Un /feature ou un /fix lancé dans un worktree de session le garde, au lieu d'en créer un second
 
-Statut : acceptée (2026-12-02)
+Statut : acceptée (2026-12-02), amendée (2026-12-04 : les mods reconnaissent aussi un run à sa branche)
 Où elle vit : `scripts/run_worktree.sh`, `pipeline/feature/steps/00_preconditions.md`,
 `pipeline/fix/steps/0_preconditions.md`, `scripts/gauntlet/lib.sh` (`hook_worktree_root`),
-`hooks/worktree-name.py`
+`hooks/worktree-name.py`, `mods/worktree-diff`, `mods/pipeline-view` (`runWorktree`)
 
 ## Contexte
 
@@ -31,6 +31,12 @@ Au premier message d'une session, `hooks/worktree-name.py` renomme la branche `c
 
 Un seul worktree par run lancé depuis l'app ; l'archivage de la session le supprime. Le dossier d'un run adopté
 ne s'appelle pas `<kind>-<nom>` : on lit son chemin dans `git worktree list` (ou `Racine :`), jamais en dur.
+
+Les mods aussi (2026-12-04) : `worktree-diff` liste les runs d'après `git worktree list --porcelain`, toute
+branche `feature/*` ou `fix/*` quel que soit le dossier (nom du run `feature-<nom>` / `fix-<nom>`, comme ses
+fichiers de suivi) ; `pipeline-view` cherche le worktree d'un `/feature` ou `/fix` repris par sa branche avant
+le dossier `.claude/worktrees/<kind>-<nom>`, pour arrêter la reprise d'un run adopté qu'une autre session fait
+tourner. `worktree-list` et `pipeline-band` ne filtraient pas par nom de dossier.
 
 ## Hors champ
 

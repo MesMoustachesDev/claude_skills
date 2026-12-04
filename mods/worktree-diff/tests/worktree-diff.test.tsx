@@ -15,6 +15,18 @@ const PANE = {
 } as const
 
 const WORKTREES = '/repo/.claude/worktrees'
+// A session worktree adopted by a /feature (ADR 0023): free folder name, run branch.
+const ADOPTED = `${WORKTREES}/brave-curie-1a2b3c`
+
+// git worktree list --porcelain: the main checkout, two run folders, an adopted session worktree,
+// and a plain session worktree that is no run.
+const PORCELAIN = [
+  'worktree /repo\nHEAD 111\nbranch refs/heads/develop',
+  `worktree ${WORKTREES}/feature-library_feature\nHEAD 222\nbranch refs/heads/feature/library_feature`,
+  `worktree ${WORKTREES}/feature-layer_feature\nHEAD 333\nbranch refs/heads/feature/layer_feature`,
+  `worktree ${ADOPTED}\nHEAD 444\nbranch refs/heads/fix/adopted_fix`,
+  `worktree ${WORKTREES}/quiet-noether-9f8e7d\nHEAD 555\nbranch refs/heads/claude/quiet-noether-9f8e7d`,
+].join('\n\n')
 
 type On = Parameters<Parameters<typeof test>[1]>[1]
 
@@ -26,22 +38,16 @@ const engine = (on: On, toplevel: string, files: Record<string, string[]> = {}) 
   on('ui.panes', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.list', () => ({
-    value: [
-      { name: 'feature-library_feature', kind: 'dir', size: 0, mtimeMs: 0, isLink: false },
-      { name: 'feature-layer_feature', kind: 'dir', size: 0, mtimeMs: 0, isLink: false },
-    ],
-  }))
   on('fs.read', (_, e) => {
     const relative = Object.keys(files).find(path => e.path.endsWith(`/${path}`))
-    if (!relative) return { value: JSON.stringify({ base: 'develop' }) }
+    if (!relative) return { value: JSON.stringify(e.path.endsWith('/fix.json') ? { base_sha: 'f1x' } : { base: 'develop' }) }
     const versions = files[relative] ?? []
     return { value: (versions.length > 1 ? versions.shift() : versions[0]) ?? '' }
   })
   on('process.run', (_, e) => {
     const argv = e.argv.join(' ')
-    const stdout = argv.includes('--git-common-dir')
-      ? '/repo/.git'
+    const stdout = argv.includes('worktree list --porcelain')
+      ? PORCELAIN
       : argv.includes('--show-toplevel')
         ? toplevel
         : argv.includes('--abbrev-ref')
@@ -76,6 +82,19 @@ test('depuis le checkout principal, le panneau montre tous les worktrees', async
 
   expect(await ui.find({ type: 'Button', key: 'wt-feature-library_feature' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'wt-feature-layer_feature' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'wt-fix-adopted_fix' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'wt-claude-quiet-noether-9f8e7d' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('un worktree de session adopté par un run se reconnaît à sa branche', async ($, on) => {
+  engine(on, ADOPTED)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Button', key: 'wt-feature-layer_feature' })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /base f1x/ }))?.text).toContain('base f1x')
   await ui.unmount()
 })
 

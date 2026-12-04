@@ -37,7 +37,7 @@ import { ago, discussionFallback, parseRecap, progress, sinceLines } from './rec
 import { isThibaultPrompt, parseSeen, seenFile } from './seen'
 import { contractFiles, fixPlanMarkdown, sourcesFor, toDoc, waitingOf } from './pending'
 import { commonPrefix, latestRun, parseMaestroReport, parseTestReport, shotLabel, testStateOf } from './evidence'
-import { activityOf, busyIn, describeActivity, parseActivity, pipelineTarget } from './activity'
+import { activityOf, busyIn, describeActivity, parseActivity, pipelineTarget, runWorktree } from './activity'
 import { AREA_LABEL, AREA_ORDER, attribute, parseNameStatus, parsePorcelain, parseWrites, sessionOfTranscript } from './attribution'
 
 const PANE = 'pipeline-view'
@@ -769,7 +769,7 @@ export const register: Register = on => {
     if (target && mine) {
       const common = await git($, ['rev-parse', '--path-format=absolute', '--git-common-dir'])
       const main = common.replace(/\/\.git\/?$/, '')
-      const worktree = `${main}/.claude/worktrees/${target.kind}-${target.name}`
+      const worktree = runWorktree(parseWorktrees(main ? await git($, ['worktree', 'list', '--porcelain'], main) : ''), main, target)
       const at = await $.clock.now()
       const busy = main ? busyIn(await readActivity($), worktree, mine.session, at) : []
       const key = `${target.kind}:${target.name}`
@@ -778,7 +778,7 @@ export const register: Register = on => {
         const who = busy.map(a => describeActivity(a, at).slice(2)).join(' ; ')
 
         return {
-          drop: `Une autre session travaille déjà dans ${worktree.slice(main.length + 1)} : ${who}. Deux sessions y écriraient dans les mêmes fichiers. Renvoie la même commande dans les 2 minutes pour la lancer quand même.`,
+          drop: `Une autre session travaille déjà dans ${worktree.startsWith(`${main}/`) ? worktree.slice(main.length + 1) : worktree} : ${who}. Deux sessions y écriraient dans les mêmes fichiers. Renvoie la même commande dans les 2 minutes pour la lancer quand même.`,
         }
       }
     }

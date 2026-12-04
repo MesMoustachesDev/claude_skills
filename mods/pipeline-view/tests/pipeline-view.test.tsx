@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { activityOf, describeActivity, parseActivity, pipelineTarget } from '../hooks/activity'
+import { activityOf, describeActivity, parseActivity, pipelineTarget, runWorktree } from '../hooks/activity'
 import { attribute, parseNameStatus, parsePorcelain, parseWrites, sessionOfTranscript } from '../hooks/attribution'
 import { commonPrefix, latestRun, parseMaestroReport, parseTestReport, shotLabel, testStateOf } from '../hooks/evidence'
 import { cadrageGherkin, specGherkin } from '../hooks/gherkin'
@@ -590,6 +590,12 @@ test('la reprise d’un /feature qu’une autre session fait tourner est arrêt�
   expect((other as { drop?: string }).drop).toBe(undefined)
   expect(pipelineTarget('fix', 'help')).toBe(null)
   expect(pipelineTarget('fix', 'crash_upload --from-mr 12')).toEqual({ kind: 'fix', name: 'crash_upload' })
+})
+
+test('le dossier d’un run : sa branche d’abord, même dans un worktree de session adopté', async () => {
+  const worktrees = new Map([['feature/adopted', '/repo/.claude/worktrees/brave-curie-1a2b3c']])
+  expect(runWorktree(worktrees, '/repo', { kind: 'feature', name: 'adopted' })).toBe('/repo/.claude/worktrees/brave-curie-1a2b3c')
+  expect(runWorktree(worktrees, '/repo', { kind: 'fix', name: 'neuf' })).toBe('/repo/.claude/worktrees/fix-neuf')
 })
 
 // ---------------------------------------------------------------------------

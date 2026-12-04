@@ -103,41 +103,44 @@ async function changedFiles($: Engine, dir: string, mergeBase: string): Promise<
   return [...byPath.values()].filter(file => isShown(file.path)).sort((a, b) => (a.path < b.path ? -1 : 1))
 }
 
-// /feature and /fix runs live in <main checkout>/.claude/worktrees; the common git dir
-// names the main checkout even from inside one of those worktrees.
-async function worktreesRoot($: Engine): Promise<string | null> {
-  const { exitCode, stdout } = await $.process.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'])
-  if (exitCode !== 0) return null
-  return `${stdout.trim().replace(/\/\.git$/, '')}/.claude/worktrees`
+// A /feature or /fix run is a worktree whose branch is feature/<name> or fix/<name> (ADR 0023: an adopted
+// session worktree keeps the app's folder name, so the branch names the run, never the folder).
+// Its name reads "feature-<name>" or "fix-<name>", as the run's records are keyed.
+async function runWorktrees($: Engine): Promise<{ name: string; dir: string }[]> {
+  const { exitCode, stdout } = await $.process.run(['git', 'worktree', 'list', '--porcelain'])
+  if (exitCode !== 0) return []
+  const runs: { name: string; dir: string }[] = []
+  let dir = ''
+  for (const line of stdout.split('\n')) {
+    if (line.startsWith('worktree ')) dir = line.slice('worktree '.length)
+    const branch = line.match(/^branch refs\/heads\/(feature|fix)\/(.+)$/)
+    if (branch && dir) runs.push({ name: `${branch[1]}-${branch[2]}`, dir })
+  }
+  return runs
 }
 
-// The run worktree the session sits in, by folder name; '' from the main checkout or elsewhere.
-async function ownWorktree($: Engine): Promise<string> {
+// The top level of the session's checkout, '' outside a repository.
+async function ownTopLevel($: Engine): Promise<string> {
   const { exitCode, stdout } = await $.process.run(['git', 'rev-parse', '--show-toplevel'])
-  if (exitCode !== 0) return ''
-  return stdout.trim().match(/\/\.claude\/worktrees\/((?:feature|fix)-[^/]+)$/)?.[1] ?? ''
+  return exitCode === 0 ? stdout.trim() : ''
 }
 
-// From inside a run worktree, that worktree alone; from the main checkout, every run.
+// From inside a run worktree, that worktree alone; from anywhere else (main checkout), every run.
 async function scan($: Engine): Promise<PipelineWorktree[]> {
-  const WORKTREES = await worktreesRoot($)
-  if (WORKTREES === null || !(await $.fs.exists(WORKTREES))) return []
-  const own = await ownWorktree($)
+  const runs = await runWorktrees($)
+  const top = await ownTopLevel($)
+  const own = runs.filter(run => run.dir === top)
   const found: PipelineWorktree[] = []
-  for (const entry of await $.fs.list(WORKTREES)) {
-    if (entry.kind !== 'dir') continue
-    if (!entry.name.startsWith('feature-') && !entry.name.startsWith('fix-')) continue
-    if (own && entry.name !== own) continue
-    const dir = `${WORKTREES}/${entry.name}`
-    const base = await baseOf($, dir, entry.name)
+  for (const { name, dir } of own.length > 0 ? own : runs) {
+    const base = await baseOf($, dir, name)
     if (base === null) continue
     const branch = await branchOf($, dir)
     const mergeBase = await mergeBaseOf($, dir, base)
     if (mergeBase === null) {
-      found.push({ name: entry.name, dir, base, mergeBase: '', branch, files: [], error: `base ${base} introuvable` })
+      found.push({ name, dir, base, mergeBase: '', branch, files: [], error: `base ${base} introuvable` })
       continue
     }
-    found.push({ name: entry.name, dir, base, mergeBase, branch, files: await changedFiles($, dir, mergeBase), error: '' })
+    found.push({ name, dir, base, mergeBase, branch, files: await changedFiles($, dir, mergeBase), error: '' })
   }
   return found
 }
