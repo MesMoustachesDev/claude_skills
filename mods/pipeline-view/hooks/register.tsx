@@ -861,6 +861,16 @@ export const register: Register = on => {
     }
   })
 
+  // Mode auto : la permission part au classifieur, pas à toi. « attend ta réponse » ne reste que si le classifieur
+  // te renvoie la décision (son « ask ») ; sinon il s'affichait le temps qu'il tranche, à chaque commande.
+  on('tool.judge', async ($, e, next) => {
+    if (mine?.state === 'waiting' && mine.waitingOn === String(e.tool)) await publish($, 'working')
+    const verdict = await next(e)
+    if (verdict.decision === 'ask' && e.approver === 'person') await publish($, 'waiting', e.tool)
+
+    return verdict
+  })
+
   // La permission attendue est accordée et l'outil s'exécute : la session est au travail dès maintenant.
   // tool.call part avant l'évaluation de la permission, tool.run seulement une fois l'appel autorisé ; en mode
   // auto, le classifieur accorde sans personne, et une longue commande restait « attend ta réponse » jusqu'au bout.
