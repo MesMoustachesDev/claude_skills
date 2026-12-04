@@ -149,7 +149,9 @@ GAUNTLET_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STACK_SH="$GAUNTLET_LIB_DIR/../stack.sh"
 export CLAUDE_STACKS_DIR="${CLAUDE_STACKS_DIR:-$(cd "$GAUNTLET_LIB_DIR/../../stacks" 2>/dev/null && pwd)}"
 # Clés lues d'un coup par stack_init ; une autre clé passe par stack_val, qui interroge stack.sh.
+# Les clés de chemin lues par cfg (stub.include, mutation.*, ds.*, deps.*) y sont aussi : un seul appel par package.
 STACK_KEYS="extensions manifests package_manifest src_dirs test_dirs layer.data generated.exclude tool_files flutter dart"
+STACK_KEYS="$STACK_KEYS stub.include mutation.include mutation.exclude deps.exempt deps.domain_forbidden_packages ds.imports ds.forbidden ds.exempt"
 STACK=""; STACK_DIR=""; STACK_VALS=""; STACK_VARIANT=""
 # stack_sh <args…> — stack.sh, avec la config que lit le gauntlet (GAUNTLET_CFG compris)
 stack_sh() { STACK_CFG="${CFG_FILE:-}" bash "$STACK_SH" "$@"; }
