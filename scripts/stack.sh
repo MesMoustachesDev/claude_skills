@@ -5,7 +5,8 @@
 #   stack.sh dir [chemin]          ~/.claude/stacks/<langage>
 #   stack.sh get <clé> [chemin]    valeur de la clé : config du projet (bloc ini de .claude/pipeline/feature_pipeline.md)
 #                                  si elle la donne, sinon stacks/<langage>/stack.ini ; vide si aucun ne la donne
-#   stack.sh vals <chemin> <clé>…  une valeur par ligne, dans l'ordre des clés (un seul processus, pour les hooks)
+#   stack.sh vals <chemin> <clé>…  une valeur par ligne, dans l'ordre des clés (un seul processus, pour les hooks) ;
+#                                  la clé `@variant` rend la variante du package
 #   stack.sh package <chemin>      le dossier du package qui contient <chemin> : le plus proche, en remontant
 #                                  jusqu'à la racine du repo, qui porte un marqueur d'un langage connu ; exit 1 sinon
 #   stack.sh markers               marqueurs de tous les langages, un par ligne
@@ -193,7 +194,10 @@ case "${1:-}" in
     s="$(detect "${2:-}")" || exit $?
     r="$(root_of "$(start_dir "${2:-}")")"; var="$(variant "$s" "${2:-}")"
     shift 2
-    for k in "$@"; do printf '%s\n' "$(value "$s" "$r" "$k" "$var")"; done ;;
+    # Le langage de la config, une fois, dans ce shell (value tourne dans un sous-shell, qui perdrait le mémo).
+    for k in "$@"; do is_lang_key "$k" && { cfg_lang "$r" >/dev/null; break; }; done
+    # `@variant` : la variante elle-même (stack_init du gauntlet la lit dans le même appel).
+    for k in "$@"; do if [ "$k" = @variant ]; then printf '%s\n' "$var"; else printf '%s\n' "$(value "$s" "$r" "$k" "$var")"; fi; done ;;
   variant) s="$(detect "${2:-}")" || exit $?; v="$(variant "$s" "${2:-}")"; [ -n "$v" ] && printf '%s\n' "$v"; exit 0 ;;
   cfg-lang) printf '%s\n' "$(cfg_lang "$(root_of "$(start_dir "${2:-}")")")" ;;
   lang-keys) printf '%s\n' $LANG_KEYS ;;

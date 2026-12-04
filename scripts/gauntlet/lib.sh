@@ -151,7 +151,7 @@ export CLAUDE_STACKS_DIR="${CLAUDE_STACKS_DIR:-$(cd "$GAUNTLET_LIB_DIR/../../sta
 # Clés lues d'un coup par stack_init ; une autre clé passe par stack_val, qui interroge stack.sh.
 # Les clés de chemin lues par cfg (stub.include, mutation.*, ds.*, deps.*) y sont aussi : un seul appel par package.
 STACK_KEYS="extensions manifests package_manifest src_dirs test_dirs layer.data generated.exclude tool_files flutter dart"
-STACK_KEYS="$STACK_KEYS stub.include mutation.include mutation.exclude deps.exempt deps.domain_forbidden_packages ds.imports ds.forbidden ds.exempt"
+STACK_KEYS="$STACK_KEYS stub.include mutation.include mutation.exclude deps.exempt deps.domain_forbidden_packages ds.imports ds.forbidden ds.exempt @variant"
 STACK=""; STACK_DIR=""; STACK_VALS=""; STACK_VARIANT=""
 # stack_sh <args…> — stack.sh, avec la config que lit le gauntlet (GAUNTLET_CFG compris)
 stack_sh() { STACK_CFG="${CFG_FILE:-}" bash "$STACK_SH" "$@"; }
@@ -166,7 +166,7 @@ stack_init() {
     # shellcheck disable=SC2086
     STACK_VALS="$(paste <(for k in $STACK_KEYS; do printf '%s\n' "$k"; done) <(stack_sh vals "$1" $STACK_KEYS))"
     # Variante du package (kmp : module Kotlin Multiplatform) : ses dossiers et globs viennent de stack.ini → kmp.*
-    STACK_VARIANT="$(stack_sh variant "$1" 2>/dev/null)"
+    STACK_VARIANT="$(stack_val @variant)"
   else
     STACK_VALS=""; STACK_VARIANT=""
   fi
@@ -558,16 +558,22 @@ cfg() {
   if [ -n "$STACK" ] && is_lang_key "$key"; then
     val="$(stack_val "$key")"
   else
-    [ -n "${STACK_VARIANT:-}" ] && val="$(cfg_raw "$key@$STACK_VARIANT")"
-    [ -n "$val" ] || [ -z "$STACK" ] || val="$(cfg_raw "$key@$STACK")"
-    [ -n "$val" ] || val="$(cfg_raw "$key")"
+    val="$(cfg_raw ${STACK_VARIANT:+"$key@$STACK_VARIANT"} ${STACK:+"$key@$STACK"} "$key")"
   fi
   if [ -n "$val" ]; then printf '%s' "$val"; else printf '%s' "$default"; fi
 }
-# cfg_raw <clé> — la valeur écrite dans la config, telle quelle
+# cfg_raw <clé>… — la valeur écrite dans la config pour la première de ces clés qui y est, telle quelle
 cfg_raw() {
-  awk '/^```ini/{f=1;next} /^```/{f=0} f' "$CFG_FILE" \
-    | grep -E "^[[:space:]]*${1//./\\.}[[:space:]]*=" | head -1 | sed 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*$//'
+  awk -v keys="$*" '
+    BEGIN { n = split(keys, k, " ") }
+    /^```ini/ { f = 1; next } /^```/ { f = 0 }
+    f && !/^[[:space:]]*#/ && (i = index($0, "=")) > 0 {
+      key = substr($0, 1, i - 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+      for (j = 1; j <= n; j++) if (key == k[j] && !(j in got)) {
+        v = substr($0, i + 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v); got[j] = v
+      }
+    }
+    END { for (j = 1; j <= n; j++) if ((j in got) && got[j] != "") { print got[j]; exit } }' "$CFG_FILE"
 }
 # LANG_KEYS — clés de chemin, propres à un langage (la liste de scripts/stack.sh, lue au chargement)
 LANG_KEYS=" $(bash "$STACK_SH" lang-keys 2>/dev/null | tr '\n' ' ')"
