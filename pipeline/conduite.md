@@ -57,7 +57,7 @@ la ligne le dit : **/feature :** … **/fix :** ….
   prompt ; pour Camille, aussi « mode ciblé » et `spec.diff` ; **/fix :** `.claude/fixes/<nom>/review.json`).
   Jamais un récit de ce qui a été corrigé ni de ce que l'implémenteur dit avoir fait : le relecteur vérifie
   lui-même chaque critique sur les fichiers d'aujourd'hui, puis relit le reste. **/fix :** Fanny et Bastien
-  gardent leurs règles (`commands/fix.md`, ADR 0021).
+  gardent leurs reprises par `SendMessage` (`commands/fix.md`).
 - **Messages au dev : ce qu'on attend de lui d'abord, le contexte ensuite.** Il suit le pipeline par
   intermittence, sans ton historique : une ligne nue ne lui suffit pas.
   - **Première ligne d'un point d'étape, prévu ou hors plan : ce qu'on attend de lui** (la décision à

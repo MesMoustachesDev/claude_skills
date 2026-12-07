@@ -90,11 +90,10 @@ décide, `FAILED`, fin de tour, au rapport d'un agent, messages au dev, question
 d'abord). Ici, celles propres à `/fix`.
 
 - **Contexte vierge, passé par fichiers.** Tu donnes des chemins et des faits, pas ton historique.
-  Exception voulue : Fanny est **reprise** par `SendMessage` pour l'arbitrage et les boucles ; Bastien
-  l'est pendant la reproduction (réponse du dev, plan à revoir) et l'arbitrage, où son diagnostic sert.
-  **Dans la boucle de revue** (`to_verify` `owner: "reproducer"`, second passage pour `missing_tests`,
-  renvoi après la correction), c'est un **Bastien neuf** (ADR 0021) : `Racine : <worktree>`, nom,
-  dossier du fix, `repro.json`, `diagnosis.md`, les tests gelés concernés et la seule demande.
+  Exception voulue : Fanny et Bastien sont **repris** par `SendMessage` pour la reproduction (Bastien :
+  réponse du dev, plan à revoir), l'arbitrage et les boucles de revue (`to_verify` `owner: "reproducer"`,
+  second passage pour `missing_tests`, renvoi après la correction) : leur contexte vaut cher, un agent neuf
+  relit tout le code (ADR 0021, annulée par la rétro 2026-W49). Tu lui passes la seule demande et ses chemins.
   **Victor n'est jamais repris** : chaque revue à nouveau est un Victor neuf, avec sa revue d'avant
   (`conduite.md`, « Chaque nouvelle passe d'un relecteur est un agent neuf » ; ADR 0022).
 - **Tu ne lis pas de code.** Une question sur le code part à Bastien, Fanny ou Victor, avec le chemin et

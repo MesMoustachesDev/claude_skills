@@ -1,6 +1,6 @@
 # 0021 — Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris
 
-Statut : acceptée (2026-11-20)
+Statut : annulée (2026-12-07), acceptée le 2026-11-20
 Où elle vit : `commands/fix.md` (« Contexte vierge, passé par fichiers »), `pipeline/fix/steps/3_revue.md`
 
 ## Contexte
@@ -35,3 +35,12 @@ part de `fix-reproducer`, sans hausse de `refreezes_per_run` ni de `retries_per_
 ## Hors champ
 
 L'arbitrage (étape 2) garde le Bastien d'origine. /feature n'est pas concerné.
+
+## Annulation du 2026-12-07
+
+Rétro 2026-W49, suivi de ce changement : sur 32 /fix depuis, le coût moyen par run passe de 21,8 M à 29,9 M
+d'unités au lieu de baisser. Bastien pèse 16,4 M par run la semaine 49 contre 12,0 M avant, avec 2,5 lancements
+par run contre 1,5 : chaque Bastien neuf relit le code qu'il connaissait déjà. Décision de Thibault : on revient à
+la reprise par `SendMessage` dans la boucle de revue. Victor reste neuf à chaque passe (ADR 0022, inchangée).
+Métrique suivie : `units_per_run` de /fix.
+

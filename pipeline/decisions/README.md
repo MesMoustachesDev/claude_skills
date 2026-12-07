@@ -30,7 +30,7 @@ se supprime pas.
 | [0018](0018-serena-en-lecture.md) | Serena donne les références exactes aux agents qui explorent et relisent ; l'implementer et le cleaner écrivent un symbole entier par lui | acceptée, amendée |
 | [0019](0019-journal-des-hooks.md) | Chaque décision des hooks s'écrit dans le journal du run, que lit learn | acceptée |
 | [0020](0020-orchestrateur-sans-code.md) | L'orchestrateur d'un /feature ou d'un /fix ne lit pas de code : la question part à l'agent de l'étape | acceptée |
-| [0021](0021-bastien-neuf-en-boucle-de-revue.md) | Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris | acceptée |
+| [0021](0021-bastien-neuf-en-boucle-de-revue.md) | Dans la boucle de revue de /fix, Bastien est relancé neuf, pas repris | annulée (2026-12-07) |
 | [0022](0022-relecteur-neuf-a-chaque-passe.md) | Chaque nouvelle passe d'un relecteur (Victor, Romain, Gaëlle, Camille) est un agent neuf, qui reçoit sa revue d'avant | acceptée |
 | [0023](0023-un-worktree-par-session.md) | Un /feature ou un /fix lancé dans un worktree de session le garde, au lieu d'en créer un second | acceptée |
 | [0024](0024-module-kmp-et-repo-mixte.md) | Un module Kotlin Multiplatform est une variante d'Android, et la config d'un repo mixte se règle par langage | acceptée |

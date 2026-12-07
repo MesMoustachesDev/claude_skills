@@ -51,5 +51,5 @@ retro : nombre de boucles par run (`loops`) et critiques qui reviennent d'une pa
 ## Hors champ
 
 Les autres agents. Fanny et Bastien gardent leurs reprises par `SendMessage`, déjà décidées
-(`commands/fix.md`, ADR 0021). Les reviewers propres à un projet, lancés en parallèle de Victor, ne sont
+(`commands/fix.md` ; l'ADR 0021, qui relançait Bastien neuf en revue, est annulée depuis 2026-12-07). Les reviewers propres à un projet, lancés en parallèle de Victor, ne sont
 pas concernés.
