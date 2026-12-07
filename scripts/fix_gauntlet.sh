@@ -25,7 +25,7 @@ source "$SCRIPTS/gauntlet/review_lib.sh"   # schéma commun de review.json, sugg
 
 profile_checks() {
   case "$1" in
-    red)            echo "repro_schema only_tests_changed no_debug_markers no_probes target_red" ;;
+    red)            echo "repro_schema only_tests_changed no_debug_markers no_probes target_red lint" ;;
     repro_report)   echo "repro_schema no_debug_markers no_probes" ;;
     green)          echo "repro_schema freeze_check source_changed no_debug_markers no_probes target_green suite_green lint conventions server_fetch_redirect" ;;
     review_report)  echo "review_report" ;;
@@ -37,7 +37,8 @@ profile_checks() {
 profiles_list() {
   cat <<'EOF'
 Profils :
-  red             après le REPRODUCER : seuls des tests ont changé, le test cible échoue avec expected_failure
+  red             après le REPRODUCER : seuls des tests ont changé, le test cible échoue avec expected_failure,
+                  le lint passe déjà (une commande fausse ou une dette de lint se règle avant le gel)
   repro_report    reproducer en arbitrage : repro.json valide, pas de log de debug oublié
   green           après l'IMPLEMENTER : gel intact, du code a changé, cible verte, suite verte, lint, conventions,
                   server_fetch_redirect ([WARN] seulement)

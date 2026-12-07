@@ -156,6 +156,9 @@ en lecture :
 }
 ```
 
+`lint_cmd` : ton gate red le joue déjà, avant le gel. Vide, c'est le lint du langage du package ; s'il lance une
+tâche qui n'existe pas (KMP : pas de `:lintDebug` à la racine), écris la vraie commande ici, pas après le gel.
+
 Commandes : exécutées depuis `<racine>/<package>`. `test_files` : relatifs à la racine. `test_paths` :
 motifs supplémentaires si le projet range ses tests ailleurs que `test/`, `tests/`, `*.test.*`,
 `*_test.*`, `maestro/`, les globs de test du langage et les cibles de test Swift (`<App>Tests/`, `*Tests.swift`).

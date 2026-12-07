@@ -4,7 +4,7 @@ Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25),
 (trous du gauntlet, plus bas), le 2026-11-17 (checks d'avertissement, plus bas), le 2026-11-19 (verrou de l'état)
 et le 2026-11-19 (`fix.json` écrit par script, plus bas), le 2026-11-20 (verdict du hook par script, puis garde de l'état,
 puis trous communs à `/feature` et `/fix`, puis sous-commandes typées de `pipeline.sh`), le 2026-11-23 (`advance` :
-le verdict joué par le script avant `pass` ; puis le hook de Romain écrit `review_report`, plus `review`)
+le verdict joué par le script avant `pass` ; puis le hook de Romain écrit `review_report`, plus `review`), le 2026-12-07 (`/fix` : le lint dès le gate red)
 Où elle vit : `scripts/gauntlet.sh` et `scripts/gauntlet/` (profils, checks) · `hooks/pipeline-gate.sh`
 (gate de fin d'agent) · `scripts/pipeline.sh` (seul à écrire `pipeline.json`, par des sous-commandes typées et un
 `set` à liste fermée, et les `accepted` / `outcome` des rapports d'agent ; sous le verrou de
@@ -171,3 +171,11 @@ le hook joue `review_report` et écrit `stages.review_report`, comme `fix-gate.s
 s'écrit que par `advance <nom> review`, qui attend `review_report = PASSED`, joue `review_verdict` et ne passe que
 vert. L'orchestrateur ne change rien : au rapport de Romain, `advance review`, rouge → la boucle de l'étape 6.
 Test : `scripts/gauntlet/tests/test_hook_review_verdict.sh`.
+
+## Amendement du 2026-12-07 : `/fix`, le lint joue dès le gate red
+
+Le profil `red` de `fix_gauntlet.sh` joue aussi `lint`. Jusque-là le gate green était le premier à lancer
+`lint_cmd` : une commande vide ou fausse (tâche Gradle absente d'un projet KMP) se corrigeait après le gel, par un
+regel qui ne touchait que `repro.json`. Rétro 2026-W49 : 5 des 29 regels des /fix de la semaine, sur 5 runs. Le
+lint tourne sur le code pas encore corrigé : une dette de lint préexistante se règle aussi avant le gel.
+
