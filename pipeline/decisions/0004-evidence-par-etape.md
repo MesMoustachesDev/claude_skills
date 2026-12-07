@@ -1,6 +1,6 @@
 # 0004 — Chaque étape laisse ses preuves, l'evidence les rassemble
 
-Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-19 (cockpit retiré)
+Statut : acceptée (2026-11-05, reprise du pipeline existant depuis 2026-09-25), amendée le 2026-11-19 (cockpit retiré), le 2026-12-07 (config du projet gardée sur la branche)
 Où elle vit : `.claude/features/<nom>/` (artefacts par étape, `.gauntlet/last_<profil>.log`,
 `history/`) · `scripts/gauntlet.sh report` · `pipeline/feature/steps/9_evidence.md` · `scripts/mr.py` · `mods/pipeline-view`, `mods/pipeline-band`
 
@@ -28,6 +28,14 @@ une feature n'a pas non plus l'historique de la précédente.
   sautées, re-gels et leur cause, suggestions non appliquées, dette existante, acceptations,
   mutants, captures QA, impact graphify. C'est la page que Thibault lit à la place du code.
   La MR a sa propre description (`mr.md`).
+- Amendement (2026-12-07) : **les fichiers du run quittent la branche, pas la config du projet.**
+  `mr.py untrack` retire en un commit le dossier du run (`.claude/features/<nom>/`, `.claude/fixes/<nom>/`,
+  dont `repro.json` et `diagnosis.md` commités au gel) et ramène `.claude/rules/` à la base (`archive` les
+  recopie dans le checkout principal). La config du projet, `.claude/pipeline/**`, changée par un commit du
+  run, reste sur la branche et la sortie la liste (« gardés : … ») ; `mr.py check` l'accepte dans le diff.
+  Avant, `untrack` ramenait tout `.claude/` à la base : des clés ajoutées exprès au
+  `feature_pipeline.md` pendant un /feature ont disparu à la fusion et ont dû être remises à la main.
+  Repro : `scripts/gauntlet/tests/test_mr_untrack.sh`.
 
 ## Conséquences
 

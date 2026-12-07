@@ -103,8 +103,10 @@ Puis, **dans cet ordre** :
    `python3 ~/.claude/scripts/mr.py untrack feature <nom> <base>` (`<base>` = `pipeline.json → base`).
    Le dossier du run est copié dans le checkout principal, sous `.claude/archive/features/<nom>/`
    (exclu de git, localement) ; une règle `.claude/rules/` changée par le run y est recopiée, non
-   commitée. `untrack` ramène `.claude/` à son état de la base en un commit. Dis au dev, avec le bloc
-   « ce que tu tranches sans lui », les règles recopiées : il les commitera à part s'il les garde.
+   commitée. `untrack` retire de la branche, en un commit, les fichiers de travail sous `.claude/` (dossier
+   du run, règles) ; la config du projet (`.claude/pipeline/**`) qu'un commit du run a changée reste sur la
+   branche, listée « gardés : … ». Dis au dev, avec le bloc « ce que tu tranches sans lui », les règles
+   recopiées (il les commitera à part s'il les garde) et la config gardée (elle part avec la MR).
 3. **La description de MR : `.claude/features/<nom>/mr.md`, pas `evidence.md`.** Elle est écrite pour
    un relecteur de l'équipe qui ne connaît ni le pipeline, ni ses agents, ni ce que le dev a répondu.
    Gabarit et langue : ceux de `create_mr_rules.md` du projet. Contenu :

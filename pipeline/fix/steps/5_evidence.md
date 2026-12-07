@@ -37,8 +37,9 @@ dans cet ordre :
    `python3 ~/.claude/scripts/mr.py untrack fix <nom> <base_branch>`. Le dossier du fix est copié sous
    `.claude/archive/fixes/<nom>/` du checkout principal (exclu de git, localement), les règles
    `.claude/rules/` changées y sont recopiées, non commitées ; `untrack` retire de la branche, en un
-   commit, `repro.json` et `diagnosis.md` commités au gel (le gate a fini de s'en servir). Dis au dev
-   les règles recopiées, avec le bloc « ce que tu tranches sans lui ».
+   commit, `repro.json` et `diagnosis.md` commités au gel (le gate a fini de s'en servir) ; la config du
+   projet (`.claude/pipeline/**`) changée par le run reste sur la branche, listée « gardés : … ». Dis au
+   dev les règles recopiées et la config gardée, avec le bloc « ce que tu tranches sans lui ».
 3. Écris `.claude/fixes/<nom>/mr.md`, la description de MR, pour un relecteur qui ne connaît ni le
    pipeline ni ses agents : les règles de `~/.claude/pipeline/feature/steps/9_evidence.md`, point 3,
    avec ces sections : **Summary** (le bug vu par l'utilisateur, l'issue), **Changes** (la cause

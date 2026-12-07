@@ -8,8 +8,10 @@ Usage (depuis le worktree) :
   mr.py check <mr.md> <base>        refuse un corps de MR qui parle du pipeline, ou une branche qui
                                     embarque ses fichiers ; code de sortie 1 avec la liste des refus
   mr.py untrack <feature|fix> <nom> <base>
-                                    ramène .claude/ à son état de la base, en un commit (le gel de /fix
-                                    commite repro.json et diagnosis.md) ; les fichiers restent sur disque
+                                    retire de la branche, en un commit, les fichiers de travail sous .claude/
+                                    (dossier du run, repro.json et diagnosis.md du gel, règles .claude/rules/) ;
+                                    garde la config du projet (.claude/pipeline/**) que le run a changée et la
+                                    liste ; les fichiers retirés restent sur disque
   mr.py archive <feature|fix> <nom> <base>
                                     copie .claude/<features|fixes>/<nom>/ dans le checkout principal,
                                     sous .claude/archive/ (exclu localement), et y recopie les règles
@@ -30,6 +32,8 @@ JARGON = (r"\bre-?gel", r"\bgel(é|ée|és|ées)?\b", r"\bgabarit", r"\bgauntlet
           r"\blearn\b", r"\bsous-agent", r"\bsubagent", r"\bmutants? expliqués")
 PATHS = (r"~/\.claude", r"(^|[\s`(])\.claude/")
 REQUIRED = ("## Summary", "## Changes", "## Test plan")
+# La config du pipeline du projet : un run peut la changer exprès (clé ajoutée), elle part avec la MR.
+PROJECT_CONFIG = ".claude/pipeline/"
 
 
 def git(cwd, *args, check=True):
@@ -73,7 +77,7 @@ def cmd_check(body_path, base):
                 refus.append(f"l.{i} : chemin .claude")
     mb = git(".", "merge-base", base, "HEAD")
     for f in git(".", "diff", "--name-only", f"{mb}...HEAD").splitlines():
-        if f.startswith(".claude/"):
+        if f.startswith(".claude/") and not f.startswith(PROJECT_CONFIG):
             refus.append(f"branche : {f} (fichier du pipeline dans le diff de la MR)")
     if refus:
         print("\n".join(refus))
@@ -86,10 +90,15 @@ def run_dir(kind, name):
 
 
 def cmd_untrack(kind, name, base):
-    """Ramène tout .claude/ à son état de la base, dans un commit ; les fichiers restent sur disque
-    (lance archive avant : les règles modifiées y sont recopiées dans le checkout principal)."""
+    """Retire de la branche, en un commit, les fichiers de travail du run sous .claude/ ; les fichiers
+    restent sur disque (lance archive avant : les règles modifiées y sont recopiées dans le checkout
+    principal). La config du projet (.claude/pipeline/**) changée par un commit du run reste sur la branche."""
     mb = git(".", "merge-base", base, "HEAD")
     rows = [l.split("\t") for l in git(".", "diff", "--name-status", "--no-renames", f"{mb}...HEAD", "--", ".claude").splitlines()]
+    kept = sorted(f for _, f in rows if f.startswith(PROJECT_CONFIG))
+    rows = [(st, f) for st, f in rows if not f.startswith(PROJECT_CONFIG)]
+    if kept:
+        print("gardés : " + ", ".join(kept))
     if not rows:
         print("rien à retirer")
         return
