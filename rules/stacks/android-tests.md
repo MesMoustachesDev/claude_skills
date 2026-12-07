@@ -157,6 +157,12 @@ Pas d'outil Gherkin imposé en Kotlin (Cucumber-Android demande un appareil, et 
 - Dans `tests_plan.json`, le scénario est listé **sur le `.feature`** (`layer: acceptance`), jamais sur la méthode :
   `test_plan_match` rattache la méthode JUnit qui porte son titre (casse ignorée) au scénario, elle ne compte pas en
   plus. Un scénario sans méthode du même nom reste « prévu, pas écrit ».
+- **Un générateur Gherkin du projet, s'il y en a un, remplace les méthodes nommées.** Un module qui applique un
+  plugin Gradle produisant la classe de test depuis le `.feature` (dans `build/`) le nomme dans son
+  `build.gradle.kts` par son chemin relatif au module, en littéral (`features.from("src/commonTest/gherkin/x.feature")`) :
+  `test_plan_match` compte alors chaque scénario écrit par lui-même, comme en Dart avec bdd_widget_test. Pas de
+  méthode du même nom à la main (elle compterait en plus) ; le `.feature` reste où le plugin l'attend, sous un
+  source set de test. Un dossier ou un motif n'est pas reconnu : nomme le fichier.
 - L'acceptation tourne sur le **vrai ViewModel**, branché sur des use cases mockés, rendu par le vrai écran
   (`XxxRoute` avec le ViewModel construit dans le test) sous Robolectric. Une action de l'utilisateur :
   `performClick`, `performTextInput` ; une réponse d'un système extérieur : `coEvery { useCase(…) } returns …`

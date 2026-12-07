@@ -22,8 +22,13 @@ Kotlin (module Gradle), `<module>/src/test/**/*Test(s).kt`, `<module>/src/androi
 `src/test` ou `src/androidTest` (d'ordinaire `src/test/resources`) ; module KMP : `src/<x>Test/**/*Test(s).kt`
 (commonTest, androidHostTest, iosTest…). Un nom de test Kotlin est celui de la
 méthode JUnit (`@Test`, `@ParameterizedTest`…) : le texte entre backticks, l'identifiant sinon, `@DisplayName`
-s'il y en a un. Kotlin n'a pas de runner Gherkin : un scénario du `.feature` est écrit quand une méthode de test du
-module porte son titre (casse ignorée) ; cette méthode est le scénario, `match` ne la compte pas en plus.
+s'il y en a un. Sans générateur Gherkin, un scénario du `.feature` est écrit quand une méthode de test du module porte
+son titre (casse ignorée) ; cette méthode est le scénario, `match` ne la compte pas en plus. Avec un générateur (un
+plugin Gradle du projet qui produit la classe de test depuis le `.feature`, dans `build/`) : le `.feature` dont le
+chemin relatif au module figure en littéral entre guillemets dans `build.gradle.kts` ou `build.gradle` du module
+(`features.from("src/commonTest/gherkin/x.feature")`) a ses scénarios écrits par eux-mêmes, comme en Dart avec
+bdd_widget_test ; aucune méthode du même nom n'est attendue, et une méthode qui en porterait le titre compte en plus.
+Un dossier ou un motif (`features.from("src/test/gherkin")`) n'est pas reconnu : le chemin du fichier est exigé.
 
 <package> peut être une liste séparée par des virgules : le package de la feature, puis les packages de
 writes.extra où elle a le droit d'écrire des tests (un appel dans features/user, son acceptation à côté).
@@ -287,6 +292,7 @@ def _written_in(root: Path, package: str, at_base, scenarios) -> set[tuple[str, 
     kt = sorted(d for d in src.iterdir() if d.is_dir() and KT_TEST_DIR.match(f'src/{d.name}/')) if src.is_dir() else []
     dirs = [(root / package / 'test', False)] + [(d, True) for d in kt]
     kt_new, kt_all, scen_new, scen_all = set(), set(), set(), set()
+    generated = gherkin_generated(root / package)
     for tdir, kotlin in dirs:
         names_of = kotlin_test_names if kotlin else test_names
         for path in test_files(tdir, kotlin):
@@ -311,16 +317,34 @@ def _written_in(root: Path, package: str, at_base, scenarios) -> set[tuple[str, 
             rel = str(path.relative_to(root))
             current = scenarios(path.read_text())
             new = {(rel, n) for n in current - scenarios(at_base(rel))}
-            if kotlin:
+            if kotlin and path.relative_to(root / package).as_posix() in generated:
+                out |= new  # classe de test générée depuis le .feature par le plugin du module
+            elif kotlin:
                 scen_all |= current
                 scen_new |= new
             else:
                 out |= new
-    # Kotlin n'a pas de runner Gherkin : le .feature est la référence, et chaque scénario est exécuté par une
-    # méthode JUnit du même nom (casse ignorée). Cette méthode EST le scénario : elle ne compte pas en plus, et un
-    # scénario sans elle n'est pas écrit.
+    # Kotlin sans générateur Gherkin : le .feature est la référence, et chaque scénario est exécuté par une méthode
+    # JUnit du même nom (casse ignorée). Cette méthode EST le scénario : elle ne compte pas en plus, et un scénario
+    # sans elle n'est pas écrit. Un .feature généré par le module (gherkin_generated) n'entre pas ici.
     out |= {(f, n) for f, n in kt_new if n not in scen_all}
     out |= {(f, n) for f, n in scen_new if n in kt_all}
+    return out
+
+
+GRADLE_STRING = re.compile(r"""["']([^"'\n]*\.feature)["']""")
+
+
+def gherkin_generated(module: Path) -> set[str]:
+    """Chemins (relatifs au module) des .feature que son build Gradle nomme en littéral : un plugin du projet en
+    génère la classe de test (`gherkin { features.from("src/commonTest/gherkin/x.feature") }`). Ni dossier ni motif."""
+    out = set()
+    for name in ('build.gradle.kts', 'build.gradle'):
+        build = module / name
+        if build.is_file():
+            for line in build.read_text().splitlines():
+                if not line.lstrip().startswith(('//', '*', '/*')):  # une ligne commentée ne branche rien
+                    out |= {m.strip().removeprefix('./') for m in GRADLE_STRING.findall(line)}
     return out
 
 

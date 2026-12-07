@@ -6,7 +6,8 @@
 #     stubs, couches, design system, chaînes, strings.xml, hygiène, README) ;
 #   - un outil absent du projet (ni ktlint ni Spotless, ni Kover ni JaCoCo, pas de pitest) : [N/A], jamais vert ;
 #   - un check que seul Flutter a (build_runner) : [N/A] ;
-#   - test_plan, test_plan_match : test_plan.py lit les chemins et les noms de test Kotlin (JUnit, Cucumber) ;
+#   - test_plan, test_plan_match : test_plan.py lit les chemins et les noms de test Kotlin (JUnit, Cucumber), et un
+#     .feature nommé dans le build.gradle.kts du module (générateur Gherkin) compte sans méthode du même nom ;
 #   - qa : une feature sans @Composable dans son périmètre passe par les verdicts de qa.md, pas par Maestro ;
 #   - qa : l'app d'une autre feature (qa_app : build, APK, appId, AVD, flows), reuse par nom d'AVD ou serial,
 #     seed.sh avant chaque flow, sélection includeTags / flowsOrder de config.yaml (qa_flows.py) ;
@@ -287,7 +288,7 @@ expect_out '"doc":"Reads the users once."' "KDoc reprise"
 expect_out '"p":"feature/login","k":"feature/core"' "module Gradle de la cible et de la candidate"
 reset
 
-echo "test_plan, test_plan_match — tests Kotlin (src/test, src/androidTest, .feature Cucumber)"
+echo "test_plan, test_plan_match — tests Kotlin (src/test, src/androidTest, .feature Cucumber ou généré par Gradle)"
 mkdir -p "$P/$T/domain"
 printf 'package com.x.login.domain\n\nimport org.junit.Test\n\nclass OldTest {\n    @Test\n    fun `an old behaviour`() = Unit\n}\n' > "$P/$T/domain/OldTest.kt"
 git -C "$R" stash -q -u; git -C "$R" checkout -q develop; git -C "$R" stash pop -q
@@ -344,6 +345,14 @@ expect_out "prévu, pas écrit : $FE — signs the user in" "le scénario est no
 printf 'package com.x.login\n\nimport org.junit.Test\n\nclass LoginAcceptanceTest {\n    @Test\n    fun `Signs the user in`() = Unit\n}\n' > "$P/$T/LoginAcceptanceTest.kt"
 run_x test_plan_match login; expect_rc 0 "tests écrits = liste (backticks, identifiant, @DisplayName, scénario exécuté par sa méthode)"
 expect_out "4 test(s) écrits, 4 prévus" "la méthode du scénario ne compte pas en plus, le test d'avant la branche non plus"
+rm "$P/$T/LoginAcceptanceTest.kt"
+printf '// gherkin { features.from("src/test/resources/login.feature") }\n' >> "$P/build.gradle.kts"
+run_x test_plan_match login; expect_rc 1 "un générateur commenté ne branche rien : le scénario reste sans méthode"
+printf 'gherkin {\n    features.from("src/test/resources/login.feature")\n}\n' >> "$P/build.gradle.kts"
+run_x test_plan_match login; expect_rc 0 "générateur Gherkin du module (.feature nommé dans build.gradle.kts) : scénario écrit sans méthode"
+expect_out "4 test(s) écrits, 4 prévus" "le scénario généré compte une fois"
+git -C "$R" checkout -q -- "$M/build.gradle.kts"
+printf 'package com.x.login\n\nimport org.junit.Test\n\nclass LoginAcceptanceTest {\n    @Test\n    fun `Signs the user in`() = Unit\n}\n' > "$P/$T/LoginAcceptanceTest.kt"
 printf '    @Test\n    fun `an extra one`() = Unit\n}\n' > "$TMP_ROOT/extra.kt"; sed -i.bak '$d' "$P/$T/domain/LoginUseCaseTest.kt"; rm -f "$P/$T/domain/LoginUseCaseTest.kt.bak"
 cat "$TMP_ROOT/extra.kt" >> "$P/$T/domain/LoginUseCaseTest.kt"
 run_x test_plan_match login; expect_rc 1 "un test hors liste rougit"; expect_out "écrit, pas prévu : $KT — an extra one" "le test est nommé"
