@@ -46,7 +46,7 @@ Matière : le texte du post (collé), ou son URL. Avec une URL, essaie de lire l
 
 ## 3. Message
 
-Relance, réponse à un prospect, DM. Tutoiement, 1 à 3 phrases, repartir du contexte (fiche Notion « Leads CTO », conversation The Engine). Pas de pitch, pas de lien Malt, une question simple à la fin si c'est une relance. Vérifie (étape 5, mode `message`), montre-le. Aucun envoi sans mon go explicite sur le texte exact.
+Relance, réponse à un prospect, DM. Tutoiement, 1 à 3 phrases (sauf réponse à une mission : le plan et la longueur sont dans `skills/mission-linkedin/SKILL.md`, étape 5), repartir du contexte (fiche Notion « Leads CTO », conversation The Engine). Pas de pitch, pas de lien Malt, une question simple à la fin si c'est une relance. Vérifie (étape 5, mode `message`), montre-le. Aucun envoi sans mon go explicite sur le texte exact.
 
 ## 4. Prompt (règles des commentaires de The Engine)
 

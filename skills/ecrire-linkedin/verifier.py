@@ -122,7 +122,7 @@ if mode in ("commentaire", "message"):
             erreurs, "liste noire des commentaires")
     cherche([r"^[^,.!?\n]{3,60} sans [^,.!?\n]{3,40}, c'est"], erreurs, "formule « X sans Y, c'est Z »")
     mots = len(texte.split())
-    limite = 60 if mode == "commentaire" else 80
+    limite = 60 if mode == "commentaire" else 110
     if mots > limite:
         erreurs.append(f"{mots} mots (max {limite})")
     elif mode == "commentaire" and mots > 20:
